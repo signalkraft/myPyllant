@@ -135,13 +135,12 @@ See https://github.com/signalkraft/mypyllant-component/blob/main/README.md#teste
 > 
 > You need at least Python 3.10 and [uv installed](https://docs.astral.sh/uv/getting-started/installation/)
 
-I'm happy to accept PRs, if you run the pre-commit checks and test your changes:
+I'm happy to accept PRs, if you run the prek checks and test your changes:
 
 ```shell
 git clone https://github.com/signalkraft/myPyllant.git
 cd myPyllant
-uv tool install pre-commit --with pre-commit-uv
-pre-commit install
+uv run prek install
 uv run pytest
 ```
 

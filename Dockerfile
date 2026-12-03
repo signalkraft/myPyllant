@@ -11,6 +11,6 @@ ENV PATH="$PATH:/root/.local/bin"
 
 COPY . .
 
-RUN uv run pre-commit install
+RUN uv run prek install
 
 CMD uv run pytest
