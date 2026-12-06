@@ -117,7 +117,11 @@ def generate_code() -> tuple[str, str]:
 def datetime_format(date: datetime, with_microseconds=False) -> str:
     """
     Some endpoints need three digits of microseconds, some don't :shrug:
+
+    The API reads the trailing "Z" as UTC, so timezone-aware datetimes are converted to UTC first
     """
+    if date.tzinfo is not None:
+        date = date.astimezone(timezone.utc)
     if with_microseconds:
         return date.strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
     else:
