@@ -217,7 +217,13 @@ def get_default_holiday_dates(
 ) -> tuple[datetime, datetime]:
     """
     If no start or end date is given, use the current date and add the default holiday duration
+
+    Naive start and end dates are read as wall time in the given timezone
     """
+    if start and start.tzinfo is None:
+        start = start.replace(tzinfo=timezone)
+    if end and end.tzinfo is None:
+        end = end.replace(tzinfo=timezone)
     if not start:
         start = datetime.now(timezone)
     if not end:
