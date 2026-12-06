@@ -147,6 +147,28 @@ async def test_meta_info(
         await mocked_api.aiohttp_session.close()
 
 
+@pytest.mark.parametrize("control_identifier", ["none", "something_new"])
+async def test_unknown_control_identifier_is_unsupported(
+    mypyllant_aioresponses, mocked_api: MyPyllantAPI, control_identifier
+) -> None:
+    """The API returns "none" for boiler-only systems and invited homes, see
+    signalkraft/mypyllant-component#540. Such systems are skipped, not a ValueError."""
+    test_data = load_test_data(DATA_DIR / "inactive_zone")
+    for system_id in test_data:
+        if system_id not in ("_directory", "homes"):
+            test_data[system_id]["control_identifier"] = {
+                "controlIdentifier": control_identifier
+            }
+    with mypyllant_aioresponses(test_data) as _:
+        home = [h async for h in mocked_api.get_homes()][0]
+        assert (
+            await mocked_api.get_control_identifier(home.system_id)
+            == ControlIdentifier.UNSUPPORTED
+        )
+        assert [s async for s in mocked_api.get_systems()] == []
+        await mocked_api.aiohttp_session.close()
+
+
 @pytest.mark.parametrize("test_data", list_test_data())
 async def test_meta_info_system_id(
     mypyllant_aioresponses, mocked_api: MyPyllantAPI, test_data
