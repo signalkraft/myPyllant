@@ -45,7 +45,7 @@ test = [
 lint = [
     "prek~=0.4.4",
     "mypy~=1.13.0",
-    "types-requests~=2.32.0.20240712",
+    "types-requests>=2.32.0.20240712,<2.33.1.0",
     "PyYAML~=6.0",
     "types-PyYAML~=6.0.12.20240917",
 ]
