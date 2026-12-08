@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, tzinfo, timezone
 
 import pytest
 from freezegun import freeze_time
+from zoneinfo import ZoneInfo
 
 from ..api import MyPyllantAPI
 from ..http_client import RealmInvalid
@@ -330,6 +331,53 @@ async def test_holiday_with_dates(
         assert request.kwargs["json"]["endDateTime"] == datetime_format(
             end, with_microseconds=True
         )
+        await mocked_api.aiohttp_session.close()
+
+
+@pytest.mark.parametrize(
+    "start,end",
+    [
+        (datetime(2026, 10, 7, 17, 40, 47), datetime(2026, 10, 14, 12, 0, 0)),
+        (
+            datetime(2026, 10, 7, 17, 40, 47, tzinfo=ZoneInfo("Europe/Rome")),
+            datetime(2026, 10, 14, 12, 0, 0, tzinfo=ZoneInfo("Europe/Rome")),
+        ),
+    ],
+    ids=["naive", "aware"],
+)
+@pytest.mark.parametrize("test_data", list_test_data())
+async def test_holiday_dates_sent_in_utc(
+    mypyllant_aioresponses, mocked_api: MyPyllantAPI, test_data, start, end
+) -> None:
+    with mypyllant_aioresponses(test_data) as aio:
+        system = await get_system_or_skip(mocked_api)
+        system.timezone = ZoneInfo("Europe/Rome")
+        setpoint = None
+        if system.control_identifier.is_vrc700:
+            setpoint = 10.0
+        await mocked_api.set_holiday(system, start, end, setpoint)
+        request = list(aio.requests.values())[-1][0]
+        assert request.kwargs["json"]["startDateTime"] == "2026-10-07T15:40:47.000Z"
+        assert request.kwargs["json"]["endDateTime"] == "2026-10-14T10:00:00.000Z"
+        await mocked_api.aiohttp_session.close()
+
+
+@pytest.mark.parametrize("test_data", list_test_data())
+async def test_cooling_for_days_dates_sent_in_utc(
+    mypyllant_aioresponses, mocked_api: MyPyllantAPI, test_data
+) -> None:
+    with mypyllant_aioresponses(test_data) as aio:
+        system = await get_system_or_skip(mocked_api)
+        if system.control_identifier.is_vrc700:
+            pytest.skip("VRC700 controllers only accept duration_days")
+        system.timezone = ZoneInfo("Europe/Rome")
+        system.configuration.setdefault("system", {})
+        await mocked_api.set_cooling_for_days(
+            system, datetime(2026, 7, 1, 8, 0, 0), datetime(2026, 7, 3, 20, 0, 0)
+        )
+        request = list(aio.requests.values())[-1][0]
+        assert request.kwargs["json"]["startDateTime"] == "2026-07-01T06:00:00.000Z"
+        assert request.kwargs["json"]["endDateTime"] == "2026-07-03T18:00:00.000Z"
         await mocked_api.aiohttp_session.close()
 
 

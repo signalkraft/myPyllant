@@ -117,7 +117,11 @@ def generate_code() -> tuple[str, str]:
 def datetime_format(date: datetime, with_microseconds=False) -> str:
     """
     Some endpoints need three digits of microseconds, some don't :shrug:
+
+    The API reads the trailing "Z" as UTC, so timezone-aware datetimes are converted to UTC first
     """
+    if date.tzinfo is not None:
+        date = date.astimezone(timezone.utc)
     if with_microseconds:
         return date.strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
     else:
@@ -213,7 +217,13 @@ def get_default_holiday_dates(
 ) -> tuple[datetime, datetime]:
     """
     If no start or end date is given, use the current date and add the default holiday duration
+
+    Naive start and end dates are read as wall time in the given timezone
     """
+    if start and start.tzinfo is None:
+        start = start.replace(tzinfo=timezone)
+    if end and end.tzinfo is None:
+        end = end.replace(tzinfo=timezone)
     if not start:
         start = datetime.now(timezone)
     if not end:

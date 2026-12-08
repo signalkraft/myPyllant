@@ -2,7 +2,7 @@ import base64
 import hashlib
 import json
 from datetime import datetime, timezone
-from myPyllant.utils import datetime_parse, solve_altcha_challenge
+from myPyllant.utils import datetime_format, datetime_parse, solve_altcha_challenge
 from zoneinfo import ZoneInfo
 
 """
@@ -45,6 +45,24 @@ async def test_datetime_parse_zulu_datetime():
     parsed_date = datetime_parse(date_string, london_timezone)
     assert isinstance(parsed_date, datetime)
     assert parsed_date == datetime(2025, 4, 10, 18, 0, 3, tzinfo=london_timezone)
+
+
+def test_datetime_format_converts_aware_datetime_to_utc():
+    rome_timezone = ZoneInfo("Europe/Rome")
+    date = datetime(2026, 10, 7, 17, 40, 47, 123456, tzinfo=rome_timezone)
+    assert datetime_format(date) == "2026-10-07T15:40:47Z"
+    assert datetime_format(date, with_microseconds=True) == "2026-10-07T15:40:47.123Z"
+
+
+def test_datetime_format_naive_datetime_unchanged():
+    date = datetime(2026, 10, 7, 17, 40, 47)
+    assert datetime_format(date) == "2026-10-07T17:40:47Z"
+
+
+def test_datetime_format_round_trips_with_datetime_parse():
+    rome_timezone = ZoneInfo("Europe/Rome")
+    date = datetime(2026, 1, 15, 8, 30, 0, tzinfo=rome_timezone)
+    assert datetime_parse(datetime_format(date), rome_timezone) == date
 
 
 def test_solve_altcha_challenge():
