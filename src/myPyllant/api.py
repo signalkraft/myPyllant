@@ -370,7 +370,14 @@ class MyPyllantAPI:
             control_identifier = await self.get_control_identifier(home.system_id)
             # scf/iQconnect systems have no aggregate System (their state comes from
             # system-control/v1 and is handled by the consumer); skip them here.
-            if control_identifier.is_unsupported or control_identifier.is_scf:
+            if control_identifier.is_scf:
+                continue
+            if control_identifier.is_unsupported:
+                read_only_system = await self.get_read_only_system(
+                    home, include_connection_status
+                )
+                if read_only_system:
+                    yield read_only_system
                 continue
             system_url = await self.get_system_api_base(home.system_id)
             assert (
@@ -435,6 +442,57 @@ class MyPyllantAPI:
                 "consider disabling the Ambisense rooms option",
                 no_facility_error,
             )
+
+    async def get_read_only_system(
+        self, home: Home, include_connection_status: bool = False
+    ) -> System | None:
+        """
+        Returns a read-only System for homes without a supported controller, i.e. boiler-only
+        setups with control identifier "none". Only devices and their energy data are available,
+        from the controller-independent EMF endpoint. Returns None if there are no devices.
+
+        Parameters:
+            home: The Home object
+            include_connection_status: Fetches connection status for the system
+        """
+        url = f"{await self.get_api_base()}/emf/v2/{home.system_id}/currentSystem"
+        try:
+            async with self.aiohttp_session.get(
+                url, headers=self.get_authorized_headers()
+            ) as response:
+                current_system = await response.json()
+        except ClientResponseError as e:
+            if e.status in (400, 403, 404):
+                logger.debug(
+                    "No device data for system %s without controller: %s",
+                    home.system_id,
+                    e,
+                )
+                return None
+            raise
+        if not isinstance(current_system, dict):
+            return None
+        system = System.from_api(
+            brand=self.brand,
+            home=home,
+            timezone=home.timezone,
+            control_identifier=ControlIdentifier.UNSUPPORTED,
+            state={},
+            configuration={},
+            current_system=dict_to_snake_case(current_system),
+            ambisense_rooms=[],
+            connected=await self.get_connection_status(home.system_id)
+            if include_connection_status
+            else None,
+        )
+        if not system.devices:
+            logger.debug("No devices for system %s without controller", home.system_id)
+            return None
+        logger.info(
+            "System %s has no supported controller, only device data is available",
+            home.system_id,
+        )
+        return system
 
     async def get_data_by_device(
         self,

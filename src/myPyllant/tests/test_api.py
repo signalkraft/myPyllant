@@ -165,7 +165,43 @@ async def test_unknown_control_identifier_is_unsupported(
             await mocked_api.get_control_identifier(home.system_id)
             == ControlIdentifier.UNSUPPORTED
         )
+        systems = [s async for s in mocked_api.get_systems()]
+        assert len(systems) == 1
+        assert systems[0].is_read_only
+        assert systems[0].devices
+        assert not systems[0].zones
+        assert not systems[0].domestic_hot_water
+        assert not systems[0].circuits
+        await mocked_api.aiohttp_session.close()
+
+
+async def test_unsupported_control_identifier_without_devices(
+    mypyllant_aioresponses, mocked_api: MyPyllantAPI
+) -> None:
+    test_data = load_test_data(DATA_DIR / "unsupported_control_identifier")
+    with mypyllant_aioresponses(test_data) as _:
         assert [s async for s in mocked_api.get_systems()] == []
+        await mocked_api.aiohttp_session.close()
+
+
+@pytest.mark.parametrize("test_data", list_test_data())
+async def test_read_only_system_energy_data(
+    mypyllant_aioresponses, mocked_api: MyPyllantAPI, test_data
+) -> None:
+    for system_id in test_data:
+        if system_id not in ("_directory", "homes"):
+            test_data[system_id]["control_identifier"] = {"controlIdentifier": "none"}
+    with mypyllant_aioresponses(test_data) as _:
+        systems = [
+            s async for s in mocked_api.get_systems(include_connection_status=True)
+        ]
+        for system in systems:
+            assert system.is_read_only
+            assert system.water_pressure is None
+            for device in system.devices:
+                assert isinstance(
+                    [d async for d in mocked_api.get_data_by_device(device)], list
+                )
         await mocked_api.aiohttp_session.close()
 
 

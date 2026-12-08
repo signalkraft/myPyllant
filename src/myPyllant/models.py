@@ -1046,6 +1046,13 @@ class System(MyPyllantDataClass):
                 yield key, device
 
     @property
+    def is_read_only(self) -> bool:
+        """
+        Systems without a supported controller only have devices and energy data
+        """
+        return self.control_identifier.is_unsupported
+
+    @property
     def primary_heat_generator(self) -> Device | None:
         devices = [d for d in self.devices if d.type == "primary_heat_generator"]
         if len(devices) > 0:
