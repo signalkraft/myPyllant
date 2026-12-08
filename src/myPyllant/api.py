@@ -1335,6 +1335,13 @@ class MyPyllantAPI:
             )
             try:
                 control_identifier = (await response.json())["controlIdentifier"]
+                if control_identifier not in ControlIdentifier:
+                    # e.g. "none" for boiler-only systems without a Vaillant controller
+                    logger.warning(
+                        "Unknown control identifier %s, treating system as unsupported",
+                        control_identifier,
+                    )
+                    control_identifier = ControlIdentifier.UNSUPPORTED.value
                 self.control_identifiers[system_id] = control_identifier
             except KeyError:
                 logger.warning("Couldn't get control identifier")
