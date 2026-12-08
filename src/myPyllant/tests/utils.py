@@ -334,26 +334,31 @@ async def _mocked_api(*args, **kwargs) -> MyPyllantAPI:
 def _yields_systems(test_data) -> bool:
     """Return True if the fixture produces at least one System.
 
-    Mirrors api.get_systems: a home whose control identifier is UNSUPPORTED or SCF is
-    skipped by the API (scf/iQconnect systems have no aggregate System), so such homes
-    never yield a System object.  A fixture yields systems iff at least one home has a
-    control identifier that is neither unsupported nor scf (or the identifier is
-    missing/unknown, in which case we assume a supported system).
+    Mirrors api.get_systems: scf homes are skipped (scf/iQconnect systems have no aggregate
+    System). Homes with an unsupported or unknown control identifier only yield a read-only
+    System if their currentSystem data contains devices.
     """
     from myPyllant.enums import ControlIdentifier
 
     for home in test_data.get("homes", []):
-        control_identifier = (
-            test_data.get(home.get("systemId"), {})
-            .get("control_identifier", {})
-            .get("controlIdentifier")
+        system_data = test_data.get(home.get("systemId"), {})
+        control_identifier = system_data.get("control_identifier", {}).get(
+            "controlIdentifier"
         )
-        try:
-            ci = ControlIdentifier(control_identifier) if control_identifier else None
-            if ci is None or not (ci.is_unsupported or ci.is_scf):
-                return True
-        except ValueError:
-            # Unknown identifier — assume supported
+        if not control_identifier:
+            # The API falls back to the default control identifier
+            return True
+        if control_identifier not in ControlIdentifier:
+            control_identifier = ControlIdentifier.UNSUPPORTED.value
+        ci = ControlIdentifier(control_identifier)
+        if ci.is_scf:
+            continue
+        if not ci.is_unsupported:
+            return True
+        current_system = system_data.get("current_system")
+        if isinstance(current_system, dict) and any(
+            isinstance(v, dict) and "deviceUuid" in v for v in current_system.values()
+        ):
             return True
     return False
 
