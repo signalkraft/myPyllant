@@ -5,6 +5,8 @@ on:
     pull_request:
     schedule:
         -   cron: "0 0 * * *"
+    # auto-release.yaml dispatches this on the tag it created (tags pushed with GITHUB_TOKEN start no workflows)
+    workflow_dispatch:
 
 jobs:
     build:
@@ -48,3 +50,28 @@ jobs:
             -   name: Publish distribution to PyPI
                 if: startsWith(github.ref, 'refs/tags')
                 uses: pypa/gh-action-pypi-publish@release/v1
+
+    release:
+        name: GitHub release
+        needs: build
+        if: startsWith(github.ref, 'refs/tags/v')
+        runs-on: ubuntu-latest
+        permissions:
+            contents: write
+        steps:
+            -   uses: actions/checkout@v5
+                with:
+                    fetch-depth: 0
+
+            -   name: Release notes from CHANGELOG.md
+                run: |
+                    scripts/changelog notes "${{ github.ref_name }}" > release-notes.md
+                    previous="$(git describe --tags --abbrev=0 "${{ github.ref_name }}^" 2>/dev/null || true)"
+                    if [ -n "$previous" ]; then
+                        printf '\n**Full Changelog**: %s/%s/compare/%s...%s\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$previous" "${{ github.ref_name }}" >> release-notes.md
+                    fi
+
+            -   name: Create release
+                env:
+                    GH_TOKEN: ${{ github.token }}
+                run: gh release create "${{ github.ref_name }}" --verify-tag --title "${{ github.ref_name }}" --notes-file release-notes.md
