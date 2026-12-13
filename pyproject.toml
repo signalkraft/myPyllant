@@ -38,7 +38,7 @@ test = [
     "build~=1.2.1",
     "freezegun~=1.5.1",
     "country_list~=1.1.0",
-    "requests~=2.31.0",
+    "requests>=2.31,<2.35",
     "pydantic>=2.10,<3.0",
 ]
 
