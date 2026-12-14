@@ -1,0 +1,10 @@
+{
+  "ski": "47b3e89680c16e2716dfbe5fe5c1b2f914f9ceed",
+  "brand": "Vaillant",
+  "type": "Gateway",
+  "model": "VR921",
+  "spineEnabled": true,
+  "spineEnabledStatus": "DETERMINED",
+  "spineCapable": true,
+  "qrCode": null
+}

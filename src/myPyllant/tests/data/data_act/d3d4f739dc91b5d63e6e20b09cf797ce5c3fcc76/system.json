@@ -1,0 +1,354 @@
+{
+  "configuration": {
+    "circuits": [
+      {
+        "coolingFlowTemperatureMinimumSetpoint": 18.0,
+        "epsilon": 2.0,
+        "heatDemandLimitedByOutsideTemperature": 18.0,
+        "heatingCircuitFlowSetpointExcessOffset": 0.0,
+        "heatingCurve": 0.65366304,
+        "heatingFlowTemperatureMaximumSetpoint": 90.0,
+        "heatingFlowTemperatureMinimumSetpoint": 30.0,
+        "index": 0,
+        "minimumOutsideTemperatureCooling": 4.0,
+        "roomTemperatureControlMode": "THERMOSTAT_FUNCTION",
+        "setBackModeEnabled": true
+      }
+    ],
+    "dhw": [
+      {
+        "holidayEndDateTime": "2026-08-22T15:55:55Z",
+        "holidayStartDateTime": "2026-08-17T15:55:55Z",
+        "index": 255,
+        "operationModeDhw": "TIME_CONTROLLED",
+        "tappingSetpoint": 55.0,
+        "timeProgramCirculationPump": {
+          "friday": [],
+          "metaInfo": {
+            "maxSlotsPerDay": 3,
+            "minSlotsPerDay": 0,
+            "setpointRequiredPerSlot": false
+          },
+          "monday": [],
+          "saturday": [],
+          "sunday": [],
+          "thursday": [],
+          "tuesday": [],
+          "wednesday": []
+        },
+        "timeProgramDhw": {
+          "friday": [
+            {
+              "endTime": 1200,
+              "startTime": 330
+            }
+          ],
+          "metaInfo": {
+            "maxSlotsPerDay": 3,
+            "minSlotsPerDay": 0,
+            "setpointRequiredPerSlot": false
+          },
+          "monday": [
+            {
+              "endTime": 1170,
+              "startTime": 300
+            }
+          ],
+          "saturday": [
+            {
+              "endTime": 1140,
+              "startTime": 360
+            }
+          ],
+          "sunday": [
+            {
+              "endTime": 1140,
+              "startTime": 360
+            }
+          ],
+          "thursday": [
+            {
+              "endTime": 1170,
+              "startTime": 300
+            }
+          ],
+          "tuesday": [
+            {
+              "endTime": 1170,
+              "startTime": 300
+            }
+          ],
+          "wednesday": [
+            {
+              "endTime": 1170,
+              "startTime": 300
+            }
+          ]
+        }
+      }
+    ],
+    "system": {
+      "adaptiveHeatingCurve": true,
+      "alternativePoint": -21.0,
+      "automaticCoolingOnOff": true,
+      "continuousHeatingRoomSetpoint": 20.0,
+      "continuousHeatingStartSetpoint": -26.0,
+      "coolingStartTemperature": 15.0,
+      "dhwBivalencePoint": -7.0,
+      "dhwFlowSetpointOffset": 25.0,
+      "dhwHysteresis": 5.0,
+      "dhwMaximumLoadingTime": 60,
+      "dhwMaximumTemperature": 80.0,
+      "heatingCircuitBivalencePoint": -10.0,
+      "hybridControlStrategy": "BIVALENCE_POINT",
+      "manualCoolingEndDate": "2018-12-31T23:00:00Z",
+      "manualCoolingStartDate": "2018-12-31T23:00:00Z",
+      "maxFlowSetpointHpError": 25.0,
+      "maximumPreheatingTime": 0,
+      "paralellTankLoadingAllowed": false
+    },
+    "ventilation": [],
+    "zones": [
+      {
+        "cooling": {
+          "manualModeSetpointCooling": 22.0,
+          "operationModeCooling": "TIME_CONTROLLED",
+          "setpointCooling": 24.0,
+          "timeProgramCooling": {
+            "friday": [
+              {
+                "endTime": 1200,
+                "startTime": 420
+              }
+            ],
+            "metaInfo": {
+              "maxSlotsPerDay": 12,
+              "minSlotsPerDay": 0,
+              "setpointRequiredPerSlot": false
+            },
+            "monday": [
+              {
+                "endTime": 1200,
+                "startTime": 420
+              }
+            ],
+            "saturday": [
+              {
+                "endTime": 1200,
+                "startTime": 420
+              }
+            ],
+            "sunday": [
+              {
+                "endTime": 1200,
+                "startTime": 420
+              }
+            ],
+            "thursday": [
+              {
+                "endTime": 1200,
+                "startTime": 420
+              }
+            ],
+            "tuesday": [
+              {
+                "endTime": 1200,
+                "startTime": 420
+              }
+            ],
+            "wednesday": [
+              {
+                "endTime": 1200,
+                "startTime": 420
+              }
+            ]
+          }
+        },
+        "general": {
+          "holidayEndDateTime": "2026-10-10T15:55:55Z",
+          "holidaySetpoint": 15.0,
+          "holidayStartDateTime": "2026-10-07T15:55:55Z",
+          "name": "Zone 1"
+        },
+        "heating": {
+          "manualModeSetpointHeating": 21.0,
+          "operationModeHeating": "TIME_CONTROLLED",
+          "setBackTemperature": 20.0,
+          "timeProgramHeating": {
+            "friday": [
+              {
+                "endTime": 330,
+                "setpoint": 21.0,
+                "startTime": 270
+              },
+              {
+                "endTime": 1230,
+                "setpoint": 21.0,
+                "startTime": 330
+              }
+            ],
+            "metaInfo": {
+              "maxSlotsPerDay": 12,
+              "minSlotsPerDay": 0,
+              "setpointRequiredPerSlot": true
+            },
+            "monday": [
+              {
+                "endTime": 300,
+                "setpoint": 21.0,
+                "startTime": 240
+              },
+              {
+                "endTime": 1230,
+                "setpoint": 21.0,
+                "startTime": 300
+              }
+            ],
+            "saturday": [
+              {
+                "endTime": 360,
+                "setpoint": 21.0,
+                "startTime": 300
+              },
+              {
+                "endTime": 1350,
+                "setpoint": 21.0,
+                "startTime": 360
+              }
+            ],
+            "sunday": [
+              {
+                "endTime": 360,
+                "setpoint": 21.0,
+                "startTime": 300
+              },
+              {
+                "endTime": 1350,
+                "setpoint": 21.0,
+                "startTime": 360
+              }
+            ],
+            "thursday": [
+              {
+                "endTime": 300,
+                "setpoint": 21.0,
+                "startTime": 240
+              },
+              {
+                "endTime": 1230,
+                "setpoint": 21.0,
+                "startTime": 300
+              }
+            ],
+            "tuesday": [
+              {
+                "endTime": 300,
+                "setpoint": 21.0,
+                "startTime": 240
+              },
+              {
+                "endTime": 1230,
+                "setpoint": 21.0,
+                "startTime": 300
+              }
+            ],
+            "wednesday": [
+              {
+                "endTime": 300,
+                "setpoint": 21.0,
+                "startTime": 240
+              },
+              {
+                "endTime": 1230,
+                "setpoint": 21.0,
+                "startTime": 300
+              }
+            ]
+          }
+        },
+        "index": 0
+      }
+    ]
+  },
+  "properties": {
+    "circuits": [
+      {
+        "heatingCircuitType": "DIRECT_HEATING_CIRCUIT",
+        "index": 0,
+        "isCoolingAllowed": true,
+        "mixerCircuitTypeExternal": "HEATING"
+      }
+    ],
+    "dhw": [
+      {
+        "index": 255,
+        "maxSetpoint": 70.0,
+        "minSetpoint": 35.0
+      }
+    ],
+    "system": {
+      "backupHeaterAllowedFor": "DHW_AND_HEATING",
+      "backupHeaterType": "CONDENSING",
+      "controllerType": "VRC720",
+      "dhwHysteresisMaximum": 20.0,
+      "dhwHysteresisMinimum": 3.0,
+      "energyProvidePowerCutBehavior": "DISABLE_HEATPUMP_AND_BACKUP_HEATER",
+      "externalEnergyManagementActivation": false,
+      "isLegionallaProtectionActivated": "OFF",
+      "moduleConfigurationVR71": 3,
+      "smartPhotovoltaicBufferOffset": 10.0,
+      "systemScheme": 8,
+      "temporaryAllowBackupHeater": "DISABLED"
+    },
+    "ventilation": [],
+    "zones": [
+      {
+        "associatedCircuitIndex": 0,
+        "index": 0,
+        "isActive": true,
+        "isCoolingAllowed": true,
+        "zoneBinding": "CENTRAL_CONTROL"
+      }
+    ]
+  },
+  "state": {
+    "circuits": [
+      {
+        "calculatedEnergyManagerState": "HEATING_ACTIVE",
+        "circuitState": "HEATING",
+        "currentCircuitFlowTemperature": 35.5,
+        "heatingCircuitFlowSetpoint": 36.058075,
+        "index": 0
+      }
+    ],
+    "dhw": [
+      {
+        "currentDhwTemperature": 54.5,
+        "currentSpecialFunction": "REGULAR",
+        "index": 255
+      }
+    ],
+    "system": {
+      "energyManagerState": "HEATING",
+      "outdoorTemperature": 6.5898438,
+      "outdoorTemperatureAverage24h": 6.609375,
+      "systemOff": false,
+      "systemWaterPressure": 2.3
+    },
+    "ventilation": [],
+    "zones": [
+      {
+        "currentRoomHumidity": 46.0,
+        "currentRoomTemperature": 20.7875,
+        "currentSpecialFunction": "NONE",
+        "desiredRoomTemperatureSetpoint": 21.0,
+        "desiredRoomTemperatureSetpointCooling": 24.0,
+        "desiredRoomTemperatureSetpointHeating": 21.0,
+        "index": 0,
+        "isManualCoolingActive": false,
+        "quickVetoEndDateTime": "1970-01-01T00:00:00Z",
+        "quickVetoStartDateTime": "1970-01-01T00:00:00Z"
+      }
+    ]
+  }
+}

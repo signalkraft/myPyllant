@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import copy
+import gzip
 import hashlib
 import json
 import logging
@@ -29,6 +30,11 @@ add_default_parser_args(parser)
 parser.add_argument(
     "--debug", help="Print debug information", action=argparse.BooleanOptionalAction
 )
+parser.add_argument(
+    "--data-act",
+    help="Also download the previous day's export from the EU Data Act portal",
+    action=argparse.BooleanOptionalAction,
+)
 
 SALT = secrets.token_bytes(16)
 DATA_DIR = Path(__file__).resolve().parent / "data"
@@ -43,7 +49,12 @@ ANONYMIZE_ATTRIBUTES = (
     # the local network), so it should not end up in a public fixture verbatim.
     "ski",
     "systemId",
+    # EU Data Act export
+    "deviceSerialNumber",
+    "gatewaySerialNumber",
+    "partitionKey",
 )
+DATA_ACT_FILE_NAME = "data_act_export.json.gz"
 
 
 def user_json_dir(user: str) -> Path:
@@ -53,7 +64,7 @@ def user_json_dir(user: str) -> Path:
     )
 
 
-async def main(user, password, brand, country=None, write_results=True):
+async def main(user, password, brand, country=None, write_results=True, data_act=False):
     """
     Generate json data for running testcases.
 
@@ -63,6 +74,7 @@ async def main(user, password, brand, country=None, write_results=True):
         brand (str): Brand, such as vaillant or bulex
         country (str): myVAILLANT app country
         write_results (bool): Whether to write results to disk, or return them
+        data_act (bool): Whether to include the EU Data Act export, written as gzipped JSON
     """
     from myPyllant.api import MyPyllantAPI
     from myPyllant.enums import DeviceDataBucketResolution
@@ -358,7 +370,10 @@ async def main(user, password, brand, country=None, write_results=True):
             async with api.aiohttp_session.get(
                 ship_self_url, headers=api.get_authorized_headers()
             ) as ship_self_resp:
-                ship_self = await ship_self_resp.json()
+                ship_self = _recursive_data_anonymize(await ship_self_resp.json(), SALT)
+                # The pairing QR code contains the SKI and the gateway's serial number
+                if isinstance(ship_self, dict) and ship_self.get("qrCode"):
+                    ship_self["qrCode"] = None
                 create_result(
                     ship_self,
                     "ship_self",
@@ -366,6 +381,18 @@ async def main(user, password, brand, country=None, write_results=True):
                 )
         except Exception as e:
             logger.error(f"Error fetching {ship_self_url}: {e}", exc_info=e)
+
+        if data_act:
+            try:
+                data_act_export = anonymize_data_act_export(
+                    (await api.get_data_act_export()).to_dict(), SALT
+                )
+                if write_results:
+                    with gzip.open(json_dir / DATA_ACT_FILE_NAME, "wt") as fh:
+                        json.dump(data_act_export, fh)
+                results["data_act_export"] = data_act_export
+            except Exception as e:
+                logger.error(f"Error fetching EU Data Act export: {e}", exc_info=e)
 
     if write_results:
         print(f"Wrote test data to {json_dir}")
@@ -381,6 +408,28 @@ async def main(user, password, brand, country=None, write_results=True):
 T = TypeVar("T")
 
 
+def anonymize_data_act_export(data: dict, salt: bytes = b"") -> dict:
+    """
+    Anonymizes an EU Data Act export and keeps one system state per hour, which makes up most of its size
+    """
+    data = copy.deepcopy(data)
+    hours = set()
+    records = []
+    for record in data["records"]:
+        if record["topic"] == "system-control.state":
+            hour = record["timestamp"][:13]
+            if hour in hours:
+                continue
+            hours.add(hour)
+        records.append(record)
+    data["records"] = _recursive_data_anonymize(records, salt)
+    data["system_ids"] = [
+        hashlib.sha1(s.encode("UTF-8") + salt, usedforsecurity=False).hexdigest()
+        for s in data["system_ids"]
+    ]
+    return data
+
+
 def _recursive_data_anonymize(data: T, salt: bytes = b"") -> T:
     if isinstance(data, list):
         for elem in data:
@@ -388,7 +437,7 @@ def _recursive_data_anonymize(data: T, salt: bytes = b"") -> T:
 
     elif isinstance(data, dict):
         for elem in data.keys():
-            if elem in ANONYMIZE_ATTRIBUTES:
+            if elem in ANONYMIZE_ATTRIBUTES and isinstance(data[elem], str):
                 data[elem] = hashlib.sha1(
                     data[elem].encode("UTF-8") + salt, usedforsecurity=False
                 ).hexdigest()
@@ -410,4 +459,12 @@ if __name__ == "__main__":
 
     signal.signal(signal.SIGINT, lambda sig, _: signal_handler(args.user, sig))
 
-    asyncio.run(main(args.user, args.password, args.brand, args.country))
+    asyncio.run(
+        main(
+            args.user,
+            args.password,
+            args.brand,
+            args.country,
+            data_act=args.data_act,
+        )
+    )

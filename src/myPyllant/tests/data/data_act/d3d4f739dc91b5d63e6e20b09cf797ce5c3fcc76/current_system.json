@@ -1,0 +1,129 @@
+{
+  "electric_backup_heater": {
+    "article_number": "0010023609",
+    "bus_coupler_address": 0,
+    "data": [
+      {
+        "operation_mode": "DOMESTIC_HOT_WATER",
+        "value_type": "CONSUMED_ELECTRICAL_ENERGY",
+        "calculated": false,
+        "from": "2022-10-11T16:16:40Z",
+        "to": "2026-12-14T07:42:51.289Z"
+      },
+      {
+        "operation_mode": "HEATING",
+        "value_type": "CONSUMED_ELECTRICAL_ENERGY",
+        "calculated": false,
+        "from": "2022-10-11T16:16:40Z",
+        "to": "2026-12-14T07:42:50.975Z"
+      },
+      {
+        "operation_mode": "HEATING",
+        "value_type": "HEAT_GENERATED",
+        "calculated": true,
+        "from": "2022-10-11T16:16:40Z",
+        "to": "2026-12-14T07:42:50.975Z"
+      },
+      {
+        "operation_mode": "DOMESTIC_HOT_WATER",
+        "value_type": "HEAT_GENERATED",
+        "calculated": true,
+        "from": "2022-10-11T16:16:40Z",
+        "to": "2026-12-14T07:42:51.289Z"
+      }
+    ],
+    "device_serial_number": "d5458737f595981ccdbc1cdd99056fc9c4710274",
+    "device_type": "ELECTRIC_AUXILIARY_HEATER",
+    "device_uuid": "1f197285de1a009e3863225f0cf8c47c10c484d5",
+    "ebus_id": "VWZ02",
+    "emfValid": true,
+    "first_data": "2022-10-11T16:16:40Z",
+    "last_data": "2026-12-14T07:42:51.289Z",
+    "product_name": "Hydraulic station",
+    "spn": 351
+  },
+  "gateway": null,
+  "has_emf_capable_devices": true,
+  "primary_heat_generator": {
+    "article_number": "0010021118",
+    "bus_coupler_address": 0,
+    "data": [
+      {
+        "operation_mode": "COOLING",
+        "value_type": "CONSUMED_ELECTRICAL_ENERGY",
+        "calculated": false,
+        "from": "2022-11-30T10:39:02Z",
+        "to": "2026-12-14T08:04:33.474Z"
+      },
+      {
+        "operation_mode": "DOMESTIC_HOT_WATER",
+        "value_type": "CONSUMED_ELECTRICAL_ENERGY",
+        "calculated": false,
+        "from": "2022-10-11T16:16:40Z",
+        "to": "2026-12-14T08:04:33.257Z"
+      },
+      {
+        "operation_mode": "HEATING",
+        "value_type": "CONSUMED_ELECTRICAL_ENERGY",
+        "calculated": false,
+        "from": "2022-10-11T16:16:40Z",
+        "to": "2026-12-14T08:04:32.968Z"
+      },
+      {
+        "operation_mode": "COOLING",
+        "value_type": "EARNED_ENVIRONMENT_ENERGY",
+        "calculated": false,
+        "from": "2022-11-30T10:39:02Z",
+        "to": "2026-12-14T08:04:34.308Z"
+      },
+      {
+        "operation_mode": "DOMESTIC_HOT_WATER",
+        "value_type": "EARNED_ENVIRONMENT_ENERGY",
+        "calculated": false,
+        "from": "2022-10-11T16:16:40Z",
+        "to": "2026-12-14T08:04:34.091Z"
+      },
+      {
+        "operation_mode": "HEATING",
+        "value_type": "EARNED_ENVIRONMENT_ENERGY",
+        "calculated": false,
+        "from": "2022-10-11T16:16:40Z",
+        "to": "2026-12-14T08:04:33.764Z"
+      },
+      {
+        "operation_mode": "HEATING",
+        "value_type": "HEAT_GENERATED",
+        "calculated": true,
+        "from": "2022-10-11T16:16:40Z",
+        "to": "2026-12-14T08:04:32.968Z"
+      },
+      {
+        "operation_mode": "DOMESTIC_HOT_WATER",
+        "value_type": "HEAT_GENERATED",
+        "calculated": true,
+        "from": "2022-10-11T16:16:40Z",
+        "to": "2026-12-14T08:04:33.257Z"
+      },
+      {
+        "operation_mode": "COOLING",
+        "value_type": "HEAT_GENERATED",
+        "calculated": true,
+        "from": "2022-11-30T10:39:02Z",
+        "to": "2026-12-14T08:04:33.474Z"
+      }
+    ],
+    "device_serial_number": "770d1ca27ed12b7dda6a2d667f2367cb0de4d24a",
+    "device_type": "HEATPUMP",
+    "device_uuid": "7d50109e91c7e475a5ad5fee05cc2b92a7452e09",
+    "ebus_id": "HMU03",
+    "emfValid": true,
+    "first_data": "2022-10-11T16:16:40Z",
+    "last_data": "2026-12-14T08:04:34.308Z",
+    "product_name": "aroTHERM plus",
+    "spn": 351
+  },
+  "secondary_heat_generators": [],
+  "solar_station": null,
+  "system_type": "HEATPUMP",
+  "ventilation": null
+}

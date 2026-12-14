@@ -1,3 +1,4 @@
+import datetime
 import json
 import re
 
@@ -8,12 +9,19 @@ from myPyllant.api import MyPyllantAPI
 from myPyllant.const import DATA_ACT_PORTAL_URL
 from myPyllant.data_act import (
     DEFAULT_SERVER_ACTIONS,
+    EBUS_TOPIC,
+    EMF_TOPIC,
+    HEAT_GENERATED,
+    DataActExport,
     DataActNotAvailable,
+    DataActRecord,
     find_server_actions,
     get_action_result,
     parse_rsc,
 )
 from myPyllant.http_client import AuthenticationFailed
+from myPyllant.tests.generate_test_data import anonymize_data_act_export
+from myPyllant.tests.utils import list_data_act_test_data, load_data_act_test_data
 
 AUTH_URL = "https://identity.vaillant-group.com/auth/realms/vaillant-germany-b2c/protocol/openid-connect/auth?client_id=eu-data-act-prod"
 CALLBACK_URL = f"{DATA_ACT_PORTAL_URL}/api/auth/callback/vaillant-germany-b2c?code=code"
@@ -229,3 +237,223 @@ async def test_get_data_act_export_login_failed(mocked_api: MyPyllantAPI) -> Non
         with pytest.raises(AuthenticationFailed):
             await mocked_api.get_data_act_export()
     await mocked_api.aiohttp_session.close()
+
+
+def _fixture_export() -> DataActExport:
+    data = load_data_act_test_data(list_data_act_test_data()[0])
+    assert data is not None
+    return DataActExport.from_dict(data)
+
+
+def _energy_record(
+    timestamp: str,
+    value: float,
+    energy_type: str = "CONSUMED_ELECTRICAL_ENERGY",
+    operation_mode: str = "HEATING",
+    serial: str = "serial",
+) -> DataActRecord:
+    return DataActRecord(
+        topic=EMF_TOPIC,
+        timestamp=datetime.datetime.fromisoformat(timestamp),
+        message_value={
+            "eventPayload": {
+                "systemId": "system",
+                "deviceSerialNumber": serial,
+                "ebusId": "HMU03",
+                "energyType": energy_type,
+                "operationMode": operation_mode,
+                "energyValue": value,
+            }
+        },
+    )
+
+
+def _status_record(timestamp: str, **values: str) -> DataActRecord:
+    return DataActRecord(
+        topic=EBUS_TOPIC,
+        timestamp=datetime.datetime.fromisoformat(timestamp),
+        message_value={
+            "eventPayload": {
+                "systemId": "system",
+                "device": {
+                    "deviceId": "device",
+                    "serialNumber": "serial",
+                    "eBusId": "HMU03",
+                },
+            },
+            "dataPoint": [
+                {"name": name, "valueUnitMap": [{"name": name, "value": value}]}
+                for name, value in values.items()
+            ],
+        },
+    )
+
+
+def test_from_dict_round_trip() -> None:
+    export = _fixture_export()
+    assert DataActExport.from_dict(export.to_dict()) == export
+
+
+def test_parse_fixture() -> None:
+    export = _fixture_export()
+    data = export.parse()
+    system_id = export.system_ids[0]
+
+    latest = data.latest_energy_readings()
+    heat_keys = [k for k in latest if k[2] == HEAT_GENERATED]
+    assert heat_keys, "Generated heat should be derived for the heat pump"
+    for key in heat_keys:
+        consumed = (key[0], key[1], "CONSUMED_ELECTRICAL_ENERGY", key[3])
+        earned = (key[0], key[1], "EARNED_ENVIRONMENT_ENERGY", key[3])
+        assert latest[key].value == latest[consumed].value + (
+            latest[earned].value if earned in latest else 0
+        )
+        assert data.energy_total(key) == data.energy_total(consumed) + (
+            data.energy_total(earned) if earned in latest else 0
+        )
+
+    buckets = data.energy_buckets(heat_keys[0], datetime.UTC)
+    assert len(buckets) == 24
+    assert sum(b.value or 0 for b in buckets) == data.energy_total(heat_keys[0])
+
+    heat_pump = next(s for s in data.device_summaries if s.compressor_runtime)
+    assert heat_pump.compressor_starts is not None
+    assert heat_pump.compressor_frequency_max is not None
+    assert heat_pump.air_inlet_temperature_min is not None
+    assert heat_pump.compressor_operating_hours is not None
+    assert heat_pump.faults == []
+    assert heat_pump.compressor_runtime_heating is not None
+    assert heat_pump.compressor_runtime_heating <= heat_pump.compressor_runtime
+    assert sum(heat_pump.status_durations.values(), datetime.timedelta()) > (
+        datetime.timedelta(hours=23)
+    )
+
+    assert data.system_summaries[0].system_id == system_id
+    assert data.system_summaries[0].heating_efficiency is not None
+    assert data.series
+
+
+def test_energy_buckets_with_previous_export() -> None:
+    previous = DataActExport(
+        system_ids=["system"],
+        records=[_energy_record("2026-12-12T23:30:00+00:00", 1000.0)],
+    )
+    export = DataActExport(
+        system_ids=["system"],
+        records=[
+            _energy_record("2026-12-13T00:30:00+00:00", 2000.0),
+            _energy_record("2026-12-13T02:30:00+00:00", 4000.0),
+            # Meter replaced
+            _energy_record("2026-12-13T03:30:00+00:00", 0.0),
+        ],
+    )
+    key = ("system", "serial", "CONSUMED_ELECTRICAL_ENERGY", "HEATING")
+    assert [b.value for b in export.parse().energy_buckets(key, datetime.UTC)] == [
+        0.0,
+        0.0,
+        2000.0,
+        0.0,
+    ]
+    buckets = export.parse(previous).energy_buckets(key, datetime.UTC)
+    assert [b.value for b in buckets] == [1000.0, 0.0, 2000.0, 0.0]
+    assert buckets[0].start_date == datetime.datetime(2026, 12, 13, tzinfo=datetime.UTC)
+    assert export.parse(previous).energy_total(key) == 3000.0
+
+
+def test_no_heat_derived_for_other_energy_types() -> None:
+    export = DataActExport(
+        system_ids=["system"],
+        records=[
+            _energy_record("2026-12-13T00:30:00+00:00", 1000.0),
+            _energy_record(
+                "2026-12-13T00:30:00+00:00",
+                5000.0,
+                energy_type="CONSUMED_PRIMARY_ENERGY",
+            ),
+        ],
+    )
+    data = export.parse()
+    assert all(k[2] != HEAT_GENERATED for k in data.energy_keys())
+    assert (
+        data.energy_buckets(
+            ("system", "serial", HEAT_GENERATED, "HEATING"), datetime.UTC
+        )
+        == []
+    )
+
+
+def test_device_summary_runtime_and_starts() -> None:
+    export = DataActExport(
+        system_ids=["system"],
+        records=[
+            _status_record(
+                "2026-12-13T00:00:00+00:00",
+                flameCompressor="off",
+                burnerStatusNumber="0",
+            ),
+            _status_record(
+                "2026-12-13T00:05:00+00:00",
+                flameCompressor="on",
+                burnerStatusNumber="4",
+            ),
+            _status_record(
+                "2026-12-13T00:10:00+00:00",
+                flameCompressor="on",
+                burnerStatusNumber="4",
+            ),
+            # A gap longer than MAX_SAMPLE_GAP only counts as MAX_SAMPLE_GAP
+            _status_record(
+                "2026-12-13T01:10:00+00:00",
+                flameCompressor="off",
+                burnerStatusNumber="0",
+            ),
+            _status_record(
+                "2026-12-13T01:15:00+00:00",
+                flameCompressor="on",
+                burnerStatusNumber="4",
+            ),
+        ],
+    )
+    summary = export.parse().device_summaries[0]
+    assert summary.compressor_starts == 2
+    assert summary.compressor_runtime == datetime.timedelta(minutes=20)
+    assert summary.status_durations == {
+        "0": datetime.timedelta(minutes=10),
+        "4": datetime.timedelta(minutes=20),
+    }
+    assert summary.faults is None
+    assert summary.compressor_frequency_mean is None
+
+
+def test_anonymize_data_act_export() -> None:
+    data = {
+        "system_ids": ["system"],
+        "records": [
+            {
+                "topic": "system-control.state",
+                "timestamp": f"2026-12-13T00:{minute:02d}:00+00:00",
+                "message_value": {},
+            }
+            for minute in (0, 10, 20)
+        ]
+        + [
+            {
+                "topic": EMF_TOPIC,
+                "timestamp": "2026-12-13T00:30:00+00:00",
+                "message_value": {
+                    "eventPayload": {
+                        "systemId": "system",
+                        "deviceSerialNumber": "serial",
+                        "gatewaySerialNumber": "gateway",
+                    }
+                },
+            }
+        ],
+    }
+    anonymized = anonymize_data_act_export(data, b"salt")
+    assert len(anonymized["records"]) == 2
+    payload = anonymized["records"][1]["message_value"]["eventPayload"]
+    assert payload["systemId"] == anonymized["system_ids"][0] != "system"
+    assert payload["deviceSerialNumber"] not in ("serial", "")
+    assert payload["gatewaySerialNumber"] not in ("gateway", "")
+    assert data["system_ids"] == ["system"]

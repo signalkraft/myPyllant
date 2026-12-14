@@ -1,0 +1,29 @@
+[
+  {
+    "homeName": "045651fd211798296085da4ff5f66b7a27043b3e",
+    "serialNumber": "48eef533ce5c12b9ab1f4ea774cb0004aece7480",
+    "systemId": "d3d4f739dc91b5d63e6e20b09cf797ce5c3fcc76",
+    "productMetadata": {
+      "productType": "VR921",
+      "productionYear": "22",
+      "productionWeek": "36",
+      "articleNumber": "0020260962"
+    },
+    "state": "CLAIMED",
+    "migrationState": "FINISHED",
+    "migrationFinishedAt": "2023-07-18T10:00:17.376916596Z",
+    "onlineState": "ONLINE",
+    "firmware": {
+      "version": "357.40.41",
+      "connectedToOldIoTPlatform": null,
+      "updateEnabled": true,
+      "updateRequired": false
+    },
+    "childDevices": [],
+    "cag": false,
+    "countryCode": "DE",
+    "firmwareVersion": "357.40.41",
+    "nomenclature": "VR 921",
+    "productInformation": "VR921"
+  }
+]

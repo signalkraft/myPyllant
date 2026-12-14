@@ -17,6 +17,7 @@ import asyncio
 import datetime
 import json
 import logging
+import math
 import re
 import sys
 from dataclasses import dataclass, field
@@ -30,6 +31,7 @@ from myPyllant.utils import add_default_parser_args, get_realm
 
 if TYPE_CHECKING:
     from myPyllant.api import MyPyllantAPI
+    from myPyllant.models import DeviceDataBucket
 
 logger = logging.getLogger(__name__)
 
@@ -118,6 +120,522 @@ class DataActExport:
             "end": self.end.isoformat() if self.end else None,
             "records": [r.to_dict() for r in self.records],
         }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> DataActExport:
+        """
+        Loads an export written with `to_dict()`
+        """
+        return cls(
+            system_ids=data.get("system_ids", []),
+            records=[DataActRecord.from_api(r) for r in data.get("records", [])],
+        )
+
+    def energy_readings(self) -> list[EnergyReading]:
+        """
+        Lifetime energy meter readings, sent about once per hour and meter
+        """
+        readings = []
+        for record in self.records:
+            if record.topic != EMF_TOPIC or not isinstance(record.message_value, dict):
+                continue
+            payload = record.message_value.get("eventPayload") or {}
+            try:
+                readings.append(
+                    EnergyReading(
+                        system_id=payload["systemId"],
+                        device_serial_number=payload["deviceSerialNumber"],
+                        ebus_id=payload.get("ebusId", ""),
+                        energy_type=payload["energyType"],
+                        operation_mode=payload["operationMode"],
+                        timestamp=record.timestamp,
+                        value=float(payload["energyValue"]),
+                    )
+                )
+            except (KeyError, TypeError, ValueError):
+                logger.debug("Skipping energy record %s", record.message_value)
+        return sorted(readings, key=lambda r: r.timestamp)
+
+    def data_point_readings(self) -> list[DataPointReading]:
+        """
+        eBUS values of all devices, a data point with several values (i.e. fault lists) is split into `name.value_name`
+        """
+        readings: dict[tuple[str, str, datetime.datetime], DataPointReading] = {}
+        for record in self.records:
+            if record.topic != EBUS_TOPIC or not isinstance(record.message_value, dict):
+                continue
+            payload = record.message_value.get("eventPayload") or {}
+            device = payload.get("device") or {}
+            if "deviceId" not in device:
+                continue
+            for data_point in record.message_value.get("dataPoint") or []:
+                values = data_point.get("valueUnitMap") or []
+                for value in values:
+                    name = (
+                        data_point.get("name")
+                        if len(values) == 1
+                        else f"{data_point.get('name')}.{value.get('name')}"
+                    )
+                    if not name:
+                        continue
+                    # Some values are part of several eBUS responses at the same time
+                    readings[(device["deviceId"], name, record.timestamp)] = (
+                        DataPointReading(
+                            system_id=payload.get("systemId", ""),
+                            device_id=device["deviceId"],
+                            device_serial_number=device.get("serialNumber", ""),
+                            ebus_id=device.get("eBusId", ""),
+                            name=name,
+                            timestamp=record.timestamp,
+                            value=value.get("value"),
+                            unit=value.get("unit"),
+                        )
+                    )
+        return sorted(readings.values(), key=lambda r: r.timestamp)
+
+    def load_limitation_active(self) -> bool | None:
+        """
+        Whether grid load control (§14a EnWG) limited the system at any time, None without status messages
+        """
+        states = [
+            r.message_value["lpc_active"]
+            for r in self.records
+            if r.topic == HEM_TOPIC
+            and isinstance(r.message_value, dict)
+            and "lpc_active" in r.message_value
+        ]
+        return any(states) if states else None
+
+    def parse(self, previous: DataActExport | None = None) -> DataActData:
+        """
+        Extracts energy meters, time series and daily summaries, without keeping the raw records
+
+        `previous` is the export of the day before, its last meter readings are the baseline for the first hour
+        """
+        data_points = self.data_point_readings()
+        by_device: dict[str, list[DataPointReading]] = {}
+        for reading in data_points:
+            by_device.setdefault(reading.device_id, []).append(reading)
+
+        series: dict[SeriesKey, list[tuple[datetime.datetime, float]]] = {}
+        for reading in data_points:
+            if reading.name not in SERIES_DATA_POINTS:
+                continue
+            value = reading.numeric_value
+            if value is None:
+                continue
+            key = SeriesKey(
+                system_id=reading.system_id,
+                device_id=reading.device_id,
+                device_serial_number=reading.device_serial_number,
+                ebus_id=reading.ebus_id,
+                name=reading.name,
+                unit=SERIES_DATA_POINTS[reading.name],
+            )
+            series.setdefault(key, []).append((reading.timestamp, value))
+
+        data = DataActData(
+            system_ids=self.system_ids,
+            start=self.start,
+            end=self.end,
+            energy_readings=self.energy_readings(),
+            previous_energy_readings=(
+                DataActData(energy_readings=previous.energy_readings()).last_readings()
+                if previous
+                else {}
+            ),
+            series=series,
+            device_summaries=[
+                DeviceSummary.from_readings(readings) for readings in by_device.values()
+            ],
+        )
+        load_limitation_active = self.load_limitation_active()
+        data.system_summaries = [
+            SystemSummary(
+                system_id=system_id,
+                heating_efficiency=data.efficiency(system_id, "HEATING"),
+                domestic_hot_water_efficiency=data.efficiency(
+                    system_id, "DOMESTIC_HOT_WATER"
+                ),
+                # Load control messages don't name the system
+                load_limitation_active=(
+                    load_limitation_active if len(self.system_ids) == 1 else None
+                ),
+            )
+            for system_id in self.system_ids
+        ]
+        return data
+
+
+EMF_TOPIC = "end-user-system-emf.inbound"
+EBUS_TOPIC = "ebus.responses.interpreted"
+SYSTEM_STATE_TOPIC = "system-control.state"
+HEM_TOPIC = "gateway.hem.message.received"
+
+CONSUMED_ELECTRICAL_ENERGY = "CONSUMED_ELECTRICAL_ENERGY"
+EARNED_ENVIRONMENT_ENERGY = "EARNED_ENVIRONMENT_ENERGY"
+HEAT_GENERATED = "HEAT_GENERATED"
+# Longest gap between two eBUS samples that still counts as continuous, status values are sent every ~5 minutes
+MAX_SAMPLE_GAP = datetime.timedelta(minutes=15)
+NO_FAULT = 65535
+ON_VALUES = {"on", "true", "open"}
+OFF_VALUES = {"off", "false", "closed"}
+# eBUS values that are kept as time series, with their unit
+SERIES_DATA_POINTS: dict[str, str] = {
+    # Sent in rps, which is the same as Hz
+    "CompressorFrequencySignal": "Hz",
+    "FanUnitAirInletTemperature": "°C",
+    "FlowTemperatureSensor": "°C",
+    "ReturnTemperatureSensor": "°C",
+    "BuildPumpPWM": "%",
+    "waterPressure": "bar",
+}
+
+# System id, device serial number, energy type, operation mode
+EnergyKey = tuple[str, str, str, str]
+
+
+@dataclass
+class EnergyReading:
+    system_id: str
+    device_serial_number: str
+    ebus_id: str
+    energy_type: str
+    operation_mode: str
+    timestamp: datetime.datetime
+    # Lifetime meter reading in Wh, in steps of 1 kWh
+    value: float
+
+    @property
+    def key(self) -> EnergyKey:
+        return (
+            self.system_id,
+            self.device_serial_number,
+            self.energy_type,
+            self.operation_mode,
+        )
+
+
+@dataclass
+class DataPointReading:
+    system_id: str
+    device_id: str
+    device_serial_number: str
+    ebus_id: str
+    name: str
+    timestamp: datetime.datetime
+    value: str | None
+    unit: str | None = None
+
+    @property
+    def numeric_value(self) -> float | None:
+        try:
+            value = float(self.value)  # type: ignore[arg-type]
+        except (TypeError, ValueError):
+            return None
+        return None if math.isnan(value) else value
+
+    @property
+    def is_on(self) -> bool | None:
+        value = str(self.value).lower()
+        if value in ON_VALUES:
+            return True
+        if value in OFF_VALUES:
+            return False
+        return None
+
+
+@dataclass(frozen=True)
+class SeriesKey:
+    system_id: str
+    device_id: str
+    device_serial_number: str
+    ebus_id: str
+    name: str
+    unit: str
+
+
+def _on_duration(readings: list[DataPointReading]) -> datetime.timedelta | None:
+    if not readings:
+        return None
+    total = datetime.timedelta()
+    for current, following in zip(readings, readings[1:]):
+        if current.is_on:
+            total += min(following.timestamp - current.timestamp, MAX_SAMPLE_GAP)
+    return total
+
+
+def _starts(readings: list[DataPointReading]) -> int | None:
+    if not readings:
+        return None
+    return sum(
+        1
+        for current, following in zip(readings, readings[1:])
+        if current.is_on is False and following.is_on
+    )
+
+
+def _durations_by_value(
+    readings: list[DataPointReading],
+) -> dict[str, datetime.timedelta]:
+    durations: dict[str, datetime.timedelta] = {}
+    for current, following in zip(readings, readings[1:]):
+        key = str(current.value)
+        durations[key] = durations.get(key, datetime.timedelta()) + min(
+            following.timestamp - current.timestamp, MAX_SAMPLE_GAP
+        )
+    return durations
+
+
+def _numbers(readings: list[DataPointReading]) -> list[float]:
+    return [v for r in readings if (v := r.numeric_value) is not None]
+
+
+@dataclass
+class DeviceSummary:
+    """
+    Daily values of one device, calculated from its eBUS readings
+
+    Runtimes and starts come from on/off values sampled every ~5 minutes, so shorter compressor cycles are missed
+    """
+
+    system_id: str
+    device_id: str
+    device_serial_number: str
+    ebus_id: str
+    compressor_runtime: datetime.timedelta | None = None
+    compressor_runtime_heating: datetime.timedelta | None = None
+    compressor_runtime_domestic_hot_water: datetime.timedelta | None = None
+    compressor_starts: int | None = None
+    compressor_frequency_mean: float | None = None
+    compressor_frequency_max: float | None = None
+    air_inlet_temperature_min: float | None = None
+    air_inlet_temperature_mean: float | None = None
+    air_inlet_temperature_max: float | None = None
+    water_pressure_min: float | None = None
+    compressor_operating_hours: float | None = None
+    faults: list[int] | None = None
+    status_durations: dict[str, datetime.timedelta] = field(default_factory=dict)
+
+    @classmethod
+    def from_readings(cls, readings: list[DataPointReading]) -> DeviceSummary:
+        by_name: dict[str, list[DataPointReading]] = {}
+        for reading in readings:
+            by_name.setdefault(reading.name, []).append(reading)
+        first = readings[0]
+        summary = cls(
+            system_id=first.system_id,
+            device_id=first.device_id,
+            device_serial_number=first.device_serial_number,
+            ebus_id=first.ebus_id,
+        )
+        if "flameCompressor" in by_name:
+            summary.compressor_runtime = _on_duration(by_name["flameCompressor"])
+            summary.compressor_starts = _starts(by_name["flameCompressor"])
+            summary.compressor_runtime_heating = _on_duration(
+                by_name.get("flameCompressorOnInHeating", [])
+            )
+            summary.compressor_runtime_domestic_hot_water = _on_duration(
+                by_name.get("flameCompressorOnInTankLoading", [])
+            )
+            frequencies = _numbers(by_name.get("CompressorFrequencySignal", []))
+            running = [f for f in frequencies if f > 0]
+            if frequencies:
+                summary.compressor_frequency_max = max(frequencies)
+            if running:
+                summary.compressor_frequency_mean = round(
+                    sum(running) / len(running), 1
+                )
+        if air_inlet := _numbers(by_name.get("FanUnitAirInletTemperature", [])):
+            summary.air_inlet_temperature_min = round(min(air_inlet), 1)
+            summary.air_inlet_temperature_mean = round(
+                sum(air_inlet) / len(air_inlet), 1
+            )
+            summary.air_inlet_temperature_max = round(max(air_inlet), 1)
+        if water_pressure := _numbers(by_name.get("waterPressure", [])):
+            summary.water_pressure_min = min(water_pressure)
+        if operating_hours := _numbers(by_name.get("CompOperatingHours", [])):
+            summary.compressor_operating_hours = operating_hours[-1]
+        fault_readings = [
+            r
+            for name, values in by_name.items()
+            if name.split(".")[0].endswith("FaultList")
+            for r in values
+        ]
+        if fault_readings:
+            summary.faults = sorted(
+                {int(v) for v in _numbers(fault_readings) if int(v) != NO_FAULT}
+            )
+        if "burnerStatusNumber" in by_name:
+            summary.status_durations = _durations_by_value(
+                by_name["burnerStatusNumber"]
+            )
+        return summary
+
+
+@dataclass
+class SystemSummary:
+    system_id: str
+    # Generated heat divided by consumed electrical energy
+    heating_efficiency: float | None = None
+    domestic_hot_water_efficiency: float | None = None
+    load_limitation_active: bool | None = None
+
+
+@dataclass
+class DataActData:
+    """
+    Values parsed from an export with `DataActExport.parse()`, without the raw records
+    """
+
+    system_ids: list[str] = field(default_factory=list)
+    start: datetime.datetime | None = None
+    end: datetime.datetime | None = None
+    energy_readings: list[EnergyReading] = field(default_factory=list)
+    previous_energy_readings: dict[EnergyKey, EnergyReading] = field(
+        default_factory=dict
+    )
+    series: dict[SeriesKey, list[tuple[datetime.datetime, float]]] = field(
+        default_factory=dict
+    )
+    device_summaries: list[DeviceSummary] = field(default_factory=list)
+    system_summaries: list[SystemSummary] = field(default_factory=list)
+
+    def last_readings(self) -> dict[EnergyKey, EnergyReading]:
+        """
+        Last reading of each meter in this export, without derived meters
+        """
+        return {r.key: r for r in self.energy_readings}
+
+    def _heat_sources(self, key: EnergyKey) -> list[EnergyKey]:
+        """
+        Meters that add up to the generated heat of a device, if it isn't sent directly
+
+        Only for heat pumps (consumed electrical + earned environment energy) and electric heaters (consumed
+        electrical energy), not for devices with other energy types, like gas boilers
+        """
+        system_id, serial, energy_type, mode = key
+        direct = self.last_readings()
+        if energy_type != HEAT_GENERATED or key in direct:
+            return []
+        device_keys = [k for k in direct if k[:2] == (system_id, serial)]
+        types = {k[2] for k in device_keys}
+        if not types or not types <= {
+            CONSUMED_ELECTRICAL_ENERGY,
+            EARNED_ENVIRONMENT_ENERGY,
+        }:
+            return []
+        return [k for k in device_keys if k[3] == mode]
+
+    def _sources(self, key: EnergyKey) -> list[EnergyKey]:
+        if key in self.last_readings():
+            return [key]
+        return self._heat_sources(key)
+
+    def energy_keys(self) -> list[EnergyKey]:
+        """
+        All meters, including generated heat derived from other meters
+        """
+        keys = list(self.last_readings())
+        for system_id, serial, _, mode in list(keys):
+            heat_key = (system_id, serial, HEAT_GENERATED, mode)
+            if heat_key not in keys and self._heat_sources(heat_key):
+                keys.append(heat_key)
+        return keys
+
+    def latest_energy_readings(self) -> dict[EnergyKey, EnergyReading]:
+        """
+        Latest lifetime meter readings, including generated heat derived from other meters
+        """
+        direct = self.last_readings()
+        latest: dict[EnergyKey, EnergyReading] = {}
+        for key in self.energy_keys():
+            sources = [direct[k] for k in self._sources(key)]
+            latest[key] = EnergyReading(
+                system_id=key[0],
+                device_serial_number=key[1],
+                ebus_id=sources[0].ebus_id,
+                energy_type=key[2],
+                operation_mode=key[3],
+                timestamp=max(r.timestamp for r in sources),
+                value=sum(r.value for r in sources),
+            )
+        return latest
+
+    def _deltas(self, key: EnergyKey) -> list[tuple[datetime.datetime, float]]:
+        deltas = []
+        previous = self.previous_energy_readings.get(key)
+        for reading in self.energy_readings:
+            if reading.key != key:
+                continue
+            if previous is not None and previous.timestamp < reading.timestamp:
+                # A lower reading means the meter was reset or replaced
+                deltas.append(
+                    (reading.timestamp, max(reading.value - previous.value, 0))
+                )
+            previous = reading
+        return deltas
+
+    def energy_total(self, key: EnergyKey) -> float:
+        """
+        Energy in Wh during this export
+        """
+        return sum(d for k in self._sources(key) for _, d in self._deltas(k))
+
+    def energy_buckets(
+        self, key: EnergyKey, timezone: datetime.tzinfo
+    ) -> list[DeviceDataBucket]:
+        """
+        Hourly energy in Wh, like the buckets of `MyPyllantAPI.get_data_by_device()`
+
+        Energy is counted in the hour of the reading that includes it. The first reading of a day has no baseline
+        without the previous export, so its energy is missing.
+        """
+        from myPyllant.models import DeviceDataBucket
+
+        sources = self._sources(key)
+        if not sources or self.start is None or self.end is None:
+            return []
+        hour = datetime.timedelta(hours=1)
+        utc = datetime.UTC
+        first = self.start.astimezone(utc).replace(minute=0, second=0, microsecond=0)
+        last = self.end.astimezone(utc).replace(minute=0, second=0, microsecond=0)
+        values: dict[datetime.datetime, float] = {}
+        current = first
+        while current <= last:
+            values[current] = 0.0
+            current += hour
+        for source in sources:
+            for timestamp, delta in self._deltas(source):
+                bucket = timestamp.astimezone(utc).replace(
+                    minute=0, second=0, microsecond=0
+                )
+                values[bucket] = values.get(bucket, 0.0) + delta
+        return [
+            DeviceDataBucket(
+                start_date=start.astimezone(timezone),
+                end_date=(start + hour).astimezone(timezone),
+                value=value,
+            )
+            for start, value in sorted(values.items())
+        ]
+
+    def efficiency(self, system_id: str, operation_mode: str) -> float | None:
+        """
+        Generated heat divided by consumed electrical energy of all devices in a system
+        """
+        keys = [
+            k
+            for k in self.energy_keys()
+            if k[0] == system_id and k[3] == operation_mode
+        ]
+        consumed = sum(
+            self.energy_total(k) for k in keys if k[2] == CONSUMED_ELECTRICAL_ENERGY
+        )
+        heat = sum(self.energy_total(k) for k in keys if k[2] == HEAT_GENERATED)
+        if not consumed:
+            return None
+        return round(heat / consumed, 1)
 
 
 def parse_rsc(body: bytes) -> dict[str, Any]:

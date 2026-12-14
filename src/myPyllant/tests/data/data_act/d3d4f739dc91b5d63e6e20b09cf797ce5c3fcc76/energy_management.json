@@ -1,0 +1,21 @@
+{
+  "energyManager": {
+    "available": false,
+    "compatible": true
+  },
+  "energyManagementStatus": {
+    "selectedComponentsActivated": false,
+    "thermalStorage": {
+      "domesticHotWater": {
+        "available": true,
+        "userSelected": false,
+        "selected": false
+      },
+      "heatingBufferCylinder": {
+        "available": false,
+        "userSelected": false,
+        "selected": false
+      }
+    }
+  }
+}

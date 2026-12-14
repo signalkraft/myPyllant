@@ -4,6 +4,18 @@ Newest release first. A new `## vX.Y.Z` section at the top is released automatic
 (see `.github/workflows/auto-release.yaml`): tagged, published to PyPI, and its text becomes the GitHub release notes.
 Format: one sentence, then `*` bullets of user-visible changes with issue refs and thanks.
 
+## v0.9.23b2
+
+Pre-release that parses EU Data Act exports into energy meters, time series and daily summaries.
+
+* New `DataActExport.parse()` returns lifetime energy meter readings, hourly energy buckets, eBUS time series
+  (compressor frequency, air inlet, flow and return temperature, ...) and daily summaries per device (compressor
+  runtime and starts, faults, status durations) and system (efficiency, grid load control)
+* Generated heat of heat pumps and electric heaters is derived from consumed electrical and earned environment energy
+* `generate_test_data --data-act` adds an anonymized export to test data
+* `generate_test_data` now anonymizes the EEBUS SKI and drops the pairing QR code, which contains the gateway's serial
+  number
+
 ## v0.9.23b1
 
 Pre-release with raw device data from Vaillant's EU Data Act portal.

@@ -10,7 +10,7 @@ A Python library to interact with the API behind the myVAILLANT app (and branded
 
 ![myPyllant](https://raw.githubusercontent.com/signalkraft/myPyllant/main/logo.png)
 
-* [Documentation](https://signalkraft.com/mypyllant-component/3-library/)
+* [Documentation](https://signalkraft.com/mypyllant-component/library/)
 * [Home Assistant component](https://github.com/signalkraft/mypyllant-component)
 
 ## Install and Test
@@ -66,6 +66,19 @@ Downloads the raw device data of the previous day from Vaillant's
 [EU Data Act portal](https://www.eu-data-act.vaillant-group.com), the same data as "Download your product raw data" in
 the app. It includes the 5-minute eBUS readings of your heat generator (return temperature, modulation, compressor
 frequency, ...), which the myVAILLANT API doesn't provide. Only available for EU countries, experimental.
+
+`DataActExport.parse()` turns an export into lifetime energy meter readings, hourly energy buckets (like
+`get_data_by_device()`), eBUS time series and daily summaries per device (compressor runtime and starts, air inlet
+temperature, faults, ...):
+
+```python
+data = export.parse(previous=previous_export)  # the previous day's export is the baseline for the first hour
+data.latest_energy_readings()  # lifetime meters in Wh, incl. generated heat of heat pumps
+data.device_summaries[0].compressor_runtime
+```
+
+To include an export in test data, run `python3 -m myPyllant.tests.generate_test_data ... --data-act`. It's
+anonymized and written as `data_act_export.json.gz`, with one system state per hour to keep it small.
 
 ### Using the API in Python
 

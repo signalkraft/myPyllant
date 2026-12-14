@@ -1,3 +1,4 @@
+import gzip
 import json
 import logging
 import re
@@ -12,7 +13,7 @@ from aioresponses import CallbackResult, aioresponses
 from aioresponses.compat import URL
 from myPyllant.api import MyPyllantAPI
 from myPyllant.const import API_URL_BASE, LOGIN_URL, SYSTEM_CONTROL_API_URL_BASE
-from myPyllant.tests.generate_test_data import DATA_DIR
+from myPyllant.tests.generate_test_data import DATA_ACT_FILE_NAME, DATA_DIR
 from myPyllant.utils import get_realm
 
 
@@ -411,6 +412,24 @@ def list_test_data(
     test_data = _apply_filter(test_data, only_with_dhw, _has_domestic_hot_water)
     test_data = _apply_filter(test_data, only_with_active_zones, _has_active_zones)
     return test_data
+
+
+def list_data_act_test_data() -> list[dict]:
+    """
+    Test data that includes an EU Data Act export
+    """
+    return [d for d in list_test_data() if load_data_act_test_data(d) is not None]
+
+
+def load_data_act_test_data(test_data: dict) -> dict | None:
+    """
+    Loads the EU Data Act export of a test data directory, which isn't loaded with the rest because of its size
+    """
+    path = Path(test_data["_directory"]) / DATA_ACT_FILE_NAME
+    if not path.is_file():
+        return None
+    with gzip.open(path, "rt") as fh:
+        return json.load(fh)
 
 
 def load_test_data(data_dir: Path):
