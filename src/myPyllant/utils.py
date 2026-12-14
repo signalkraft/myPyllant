@@ -7,8 +7,52 @@ import re
 import string
 from datetime import datetime, tzinfo, timezone, timedelta
 from enum import Enum
+from html import unescape
 
 from myPyllant.const import BRANDS, COUNTRIES, DEFAULT_BRAND, DEFAULT_HOLIDAY_DURATION
+from myPyllant.http_client import AuthenticationFailedReason
+
+LOGIN_INPUT_ERROR_RE = re.compile(
+    r"<span[^>]*\bid=\"input-error\"[^>]*>(.*?)</span>", re.DOTALL
+)
+LOGIN_ALERT_RE = re.compile(
+    r"class=\"alert-(?:error|warning)\b[^\"]*\".*?<span[^>]*>\s*([^<\s][^<]*?)\s*</span>",
+    re.DOTALL,
+)
+LOGIN_PAGE_TITLE_RE = re.compile(
+    r"<h1[^>]*\bid=\"kc-page-title\"[^>]*>(.*?)</h1>", re.DOTALL
+)
+
+
+def _html_text(fragment: str) -> str:
+    return " ".join(unescape(re.sub(r"<[^>]+>", " ", fragment)).split())
+
+
+def parse_login_error(html: str) -> tuple[AuthenticationFailedReason, str | None]:
+    """
+    Finds out why Keycloak returned the page `html` instead of redirecting after the login form was submitted
+
+    Returns the reason and the message shown on the page, in the realm's language
+    (i.e. "Invalid username or password." or "Невірний логін або пароль")
+    """
+    alert = LOGIN_ALERT_RE.search(html)
+    alert_text = _html_text(alert.group(1)) if alert else None
+    input_error = LOGIN_INPUT_ERROR_RE.search(html)
+    input_error_text = _html_text(input_error.group(1)) if input_error else None
+
+    if alert_text and "altcha" in alert_text.lower():
+        return AuthenticationFailedReason.ALTCHA_FAILED, alert_text
+    if input_error_text:
+        return AuthenticationFailedReason.INVALID_CREDENTIALS, input_error_text
+    if alert_text:
+        return AuthenticationFailedReason.REJECTED, alert_text
+    if 'id="kc-form-login"' not in html:
+        title = LOGIN_PAGE_TITLE_RE.search(html)
+        return (
+            AuthenticationFailedReason.ACTION_REQUIRED,
+            _html_text(title.group(1)) if title else None,
+        )
+    return AuthenticationFailedReason.UNKNOWN, None
 
 
 def solve_altcha_challenge(challenge: dict) -> str:

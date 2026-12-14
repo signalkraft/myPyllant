@@ -2,7 +2,14 @@ import base64
 import hashlib
 import json
 from datetime import datetime, timezone
-from myPyllant.utils import datetime_format, datetime_parse, solve_altcha_challenge
+import pytest
+from myPyllant.http_client import AuthenticationFailedReason
+from myPyllant.utils import (
+    datetime_format,
+    datetime_parse,
+    parse_login_error,
+    solve_altcha_challenge,
+)
 from zoneinfo import ZoneInfo
 
 """
@@ -103,3 +110,68 @@ def test_solve_altcha_challenge():
     )
     assert solution["derivedKey"] == expected_key.hex()
     assert expected_key.startswith(bytes.fromhex(parameters["keyPrefix"]))
+
+
+# Excerpts of Keycloak login pages of identity.vaillant-group.com after submitting the login form
+LOGIN_FORM = '<form id="kc-form-login" action="https://identity.vaillant-group.com/auth/realms/vaillant-ukraine-b2c/login-actions/authenticate?session_code=x" method="post">'
+LOGIN_INPUT_ERROR = """
+    <input tabindex="2" id="username" name="username" value="test@example.com" type="email" aria-invalid="true" />
+    <span id="input-error" class="form-input-error" aria-live="polite">
+            Невірний логін або пароль
+    </span>
+"""
+LOGIN_ALTCHA_ALERT = """
+  <div class="alert-error  pf-m-danger">
+      <div class="pf-c-alert__icon">
+          <span class=""></span>
+      </div>
+          <span class="">Перевірку Altcha не пройдено. Будь ласка, спробуйте ще раз.</span>
+  </div>
+"""
+LOGIN_DISABLED_ALERT = """
+  <div class="alert-error  pf-m-danger">
+      <div class="pf-c-alert__icon"><span class=""></span></div>
+      <span class="kc-feedback-text">Account is disabled, contact your administrator.</span>
+  </div>
+"""
+TERMS_PAGE = """
+<h1 id="kc-page-title">
+        Terms &amp; Conditions
+</h1>
+<form class="form-actions" action="https://identity.vaillant-group.com/auth/realms/vaillant-germany-b2c/login-actions/required-action?execution=TERMS_AND_CONDITIONS" method="POST">
+"""
+
+
+@pytest.mark.parametrize(
+    "html,reason,detail",
+    [
+        (
+            LOGIN_FORM + LOGIN_INPUT_ERROR,
+            AuthenticationFailedReason.INVALID_CREDENTIALS,
+            "Невірний логін або пароль",
+        ),
+        (
+            LOGIN_ALTCHA_ALERT + LOGIN_FORM,
+            AuthenticationFailedReason.ALTCHA_FAILED,
+            "Перевірку Altcha не пройдено. Будь ласка, спробуйте ще раз.",
+        ),
+        (
+            LOGIN_ALTCHA_ALERT + LOGIN_FORM + LOGIN_INPUT_ERROR,
+            AuthenticationFailedReason.ALTCHA_FAILED,
+            "Перевірку Altcha не пройдено. Будь ласка, спробуйте ще раз.",
+        ),
+        (
+            LOGIN_DISABLED_ALERT + LOGIN_FORM,
+            AuthenticationFailedReason.REJECTED,
+            "Account is disabled, contact your administrator.",
+        ),
+        (
+            TERMS_PAGE,
+            AuthenticationFailedReason.ACTION_REQUIRED,
+            "Terms & Conditions",
+        ),
+        (LOGIN_FORM, AuthenticationFailedReason.UNKNOWN, None),
+    ],
+)
+def test_parse_login_error(html, reason, detail) -> None:
+    assert parse_login_error(html) == (reason, detail)

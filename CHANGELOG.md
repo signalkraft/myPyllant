@@ -4,6 +4,15 @@ Newest release first. A new `## vX.Y.Z` section at the top is released automatic
 (see `.github/workflows/auto-release.yaml`): tagged, published to PyPI, and its text becomes the GitHub release notes.
 Format: one sentence, then `*` bullets of user-visible changes with issue refs and thanks.
 
+## v0.9.23b3
+
+Pre-release that says why a login was rejected.
+
+* `AuthenticationFailed` now has a `reason` (`invalid_credentials`, `altcha_failed`, `action_required`, `rejected`,
+  `no_login_form` or `unknown`) and the `detail` message the login page showed, i.e. "Invalid username or password."
+  ([mypyllant-component#536](https://github.com/signalkraft/mypyllant-component/issues/536))
+* The exception message includes that detail: `Login failed: Invalid username or password.`
+
 ## v0.9.23b2
 
 Pre-release that parses EU Data Act exports into energy meters, time series and daily summaries.

@@ -44,6 +44,7 @@ from myPyllant.enums import (
 )
 from myPyllant.http_client import (
     AuthenticationFailed,
+    AuthenticationFailedReason,
     LoginEndpointInvalid,
     RealmInvalid,
     get_http_client,
@@ -71,6 +72,7 @@ from myPyllant.utils import (
     generate_code,
     get_realm,
     get_default_holiday_dates,
+    parse_login_error,
     solve_altcha_challenge,
 )
 
@@ -213,7 +215,10 @@ class MyPyllantAPI:
         result = re.search(LOGIN_URL.format(realm=realm) + r"\?([^\"]*)", login_html)
         login_url = unescape(result.group()) if result else None
         if not login_url:
-            raise AuthenticationFailed("Could not get login URL")
+            raise AuthenticationFailed(
+                "Could not get login URL",
+                reason=AuthenticationFailedReason.NO_LOGIN_FORM,
+            )
 
         logger.debug("Got login url %s", login_url)
         login_payload = {
@@ -236,7 +241,18 @@ class MyPyllantAPI:
         ) as resp:
             logger.debug("Got login response headers %s", resp.headers)
             if "Location" not in resp.headers:
-                raise AuthenticationFailed("Login failed")
+                reason, detail = parse_login_error(await resp.text())
+                logger.debug(
+                    "Login page returned %s instead of a redirect: %s, %s",
+                    resp.status,
+                    reason.value,
+                    detail,
+                )
+                raise AuthenticationFailed(
+                    f"Login failed: {detail}" if detail else "Login failed",
+                    reason=reason,
+                    detail=detail,
+                )
             logger.debug(
                 f"Got location from authorize endpoint: {resp.headers['Location']}"
             )

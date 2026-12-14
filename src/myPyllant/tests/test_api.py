@@ -1,12 +1,18 @@
 import logging
+import re
 from datetime import datetime, timedelta, tzinfo, timezone
 
 import pytest
+from aioresponses import aioresponses
 from freezegun import freeze_time
 from zoneinfo import ZoneInfo
 
 from ..api import MyPyllantAPI
-from ..http_client import RealmInvalid
+from ..http_client import (
+    AuthenticationFailed,
+    AuthenticationFailedReason,
+    RealmInvalid,
+)
 from ..models import (
     Device,
     DeviceData,
@@ -25,7 +31,7 @@ from ..enums import (
 )
 from .generate_test_data import DATA_DIR
 from .utils import list_test_data, load_test_data, get_system_or_skip
-from ..const import DEFAULT_QUICK_VETO_DURATION
+from ..const import ALTCHA_CHALLENGE_URL, DEFAULT_QUICK_VETO_DURATION, LOGIN_URL
 from ..utils import datetime_format
 
 
@@ -71,6 +77,26 @@ async def test_login_demirdokum(mypyllant_aioresponses) -> None:
             assert mocked_api.oauth_session_expires > datetime.now(timezone.utc)
             assert mocked_api.access_token == "access_token"
             assert "Authorization" in mocked_api.get_authorized_headers()
+
+
+async def test_login_invalid_credentials() -> None:
+    with aioresponses() as mocked:
+        mocked.get(
+            re.compile(r".*vaillant-germany-b2c/protocol/openid-connect/auth\?"),
+            body=f"{LOGIN_URL.format(realm='vaillant-germany-b2c')}?test=test",
+        )
+        mocked.get(ALTCHA_CHALLENGE_URL, status=500)
+        # Keycloak shows the login form again instead of redirecting
+        mocked.post(
+            re.compile(r".*login-actions/authenticate\?"),
+            body='<form id="kc-form-login"><span id="input-error">Invalid username or password.</span>',
+        )
+        with pytest.raises(AuthenticationFailed) as exc_info:
+            async with MyPyllantAPI("test@example.com", "test", "vaillant", "germany"):
+                pass
+    assert exc_info.value.reason == AuthenticationFailedReason.INVALID_CREDENTIALS
+    assert exc_info.value.detail == "Invalid username or password."
+    assert str(exc_info.value) == "Login failed: Invalid username or password."
 
 
 async def test_login_invalid_country(mypyllant_aioresponses) -> None:

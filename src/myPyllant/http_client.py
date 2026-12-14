@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from enum import Enum
 
 import aiohttp
 from aiohttp import ClientResponse, ClientResponseError, hdrs
@@ -8,8 +9,34 @@ from aiohttp import ClientResponse, ClientResponseError, hdrs
 logger = logging.getLogger(__name__)
 
 
+class AuthenticationFailedReason(str, Enum):
+    UNKNOWN = "unknown"
+    # The login page has no login form, i.e. a maintenance page
+    NO_LOGIN_FORM = "no_login_form"
+    # Keycloak rejected the e-mail address or password
+    INVALID_CREDENTIALS = "invalid_credentials"
+    # Keycloak rejected the ALTCHA proof-of-work solution
+    ALTCHA_FAILED = "altcha_failed"
+    # Keycloak shows a page other than the login form, i.e. new terms of use or a password update
+    ACTION_REQUIRED = "action_required"
+    # Keycloak shows the login form with another error, i.e. a disabled account
+    REJECTED = "rejected"
+
+
 class AuthenticationFailed(ConnectionError):
-    pass
+    """
+    `reason` says why the login failed, `detail` is the message the login page showed (in the realm's language)
+    """
+
+    def __init__(
+        self,
+        message: str = "",
+        reason: AuthenticationFailedReason = AuthenticationFailedReason.UNKNOWN,
+        detail: str | None = None,
+    ):
+        super().__init__(message)
+        self.reason = reason
+        self.detail = detail
 
 
 class LoginEndpointInvalid(ConnectionError):
