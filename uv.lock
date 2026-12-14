@@ -1124,7 +1124,7 @@ dev = [
     { name = "pytest-mock", specifier = "~=3.14.0" },
     { name = "pytest-xdist", specifier = ">=3.3.0" },
     { name = "pyyaml", specifier = "~=6.0" },
-    { name = "requests", specifier = "~=2.31.0" },
+    { name = "requests", specifier = ">=2.31,<2.35" },
     { name = "types-pyyaml", specifier = "~=6.0.12.20240917" },
     { name = "types-requests", specifier = ">=2.32.0.20240712,<2.33.1.0" },
 ]
@@ -1148,7 +1148,7 @@ test = [
     { name = "pytest-cov", specifier = ">=5.0,<7.2" },
     { name = "pytest-mock", specifier = "~=3.14.0" },
     { name = "pytest-xdist", specifier = ">=3.3.0" },
-    { name = "requests", specifier = "~=2.31.0" },
+    { name = "requests", specifier = ">=2.31,<2.35" },
 ]
 
 [[package]]
@@ -1658,7 +1658,7 @@ wheels = [
 
 [[package]]
 name = "requests"
-version = "2.31.0"
+version = "2.34.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "certifi" },
@@ -1666,9 +1666,9 @@ dependencies = [
     { name = "idna" },
     { name = "urllib3" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/9d/be/10918a2eac4ae9f02f6cfe6414b7a155ccd8f7f9d4380d62fd5b955065c3/requests-2.31.0.tar.gz", hash = "sha256:942c5a758f98d790eaed1a29cb6eefc7ffb0d1cf7af05c3d2791656dbd6ad1e1", size = 110794, upload-time = "2023-05-22T15:12:44.175Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ac/c3/e2a2b89f2d3e2179abd6d00ebd70bff6273f37fb3e0cc209f48b39d00cbf/requests-2.34.2.tar.gz", hash = "sha256:f288924cae4e29463698d6d60bc6a4da69c89185ad1e0bcc4104f584e960b9ed", size = 142856, upload-time = "2026-05-14T19:25:27.735Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/70/8e/0e2d847013cb52cd35b38c009bb167a1a26b2ce6cd6965bf26b47bc0bf44/requests-2.31.0-py3-none-any.whl", hash = "sha256:58cd2187c01e70e6e26505bca751777aa9f2ee0b7f4300988b709f44e013003f", size = 62574, upload-time = "2023-05-22T15:12:42.313Z" },
+    { url = "https://files.pythonhosted.org/packages/a0/f4/c67b0b3f1b9245e8d266f0f112c500d50e5b4e83cb6f3b71b6528104182a/requests-2.34.2-py3-none-any.whl", hash = "sha256:2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0", size = 73075, upload-time = "2026-05-14T19:25:26.443Z" },
 ]
 
 [[package]]
