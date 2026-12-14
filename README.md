@@ -55,6 +55,18 @@ python3 -m myPyllant.report user password brand --country country
 Writes a report for each heat generator, by default for the current year. You can provide `--year` to select
 a different year.
 
+### Exporting EU Data Act Data
+
+```bash
+python3 -m myPyllant.data_act user password brand --country country
+# Wrote 3132 records to euda-data-2026-12-13.json
+```
+
+Downloads the raw device data of the previous day from Vaillant's
+[EU Data Act portal](https://www.eu-data-act.vaillant-group.com), the same data as "Download your product raw data" in
+the app. It includes the 5-minute eBUS readings of your heat generator (return temperature, modulation, compressor
+frequency, ...), which the myVAILLANT API doesn't provide. Only available for EU countries, experimental.
+
 ### Using the API in Python
 
 ```python

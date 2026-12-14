@@ -4,6 +4,13 @@ Newest release first. A new `## vX.Y.Z` section at the top is released automatic
 (see `.github/workflows/auto-release.yaml`): tagged, published to PyPI, and its text becomes the GitHub release notes.
 Format: one sentence, then `*` bullets of user-visible changes with issue refs and thanks.
 
+## v0.9.23b1
+
+Pre-release with raw device data from Vaillant's EU Data Act portal.
+
+* New `get_data_act_export()` and `python3 -m myPyllant.data_act` download the previous day's raw data from the [EU Data Act portal](https://www.eu-data-act.vaillant-group.com), including return temperature, modulation and other eBUS values the myVAILLANT API doesn't provide ([mypyllant-component#538](https://github.com/signalkraft/mypyllant-component/issues/538)), thanks @samuele87 for finding the data
+* Experimental: the portal isn't an official API and may change
+
 ## v0.9.22
 
 Bugfix release for holiday and cooling dates.

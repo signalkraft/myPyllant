@@ -74,4 +74,8 @@ jobs:
             -   name: Create release
                 env:
                     GH_TOKEN: ${{ github.token }}
-                run: gh release create "${{ github.ref_name }}" --verify-tag --title "${{ github.ref_name }}" --notes-file release-notes.md
+                # Tags like v1.2.3b1 or v1.2.3rc1 become pre-releases
+                run: |
+                    prerelease=""
+                    [[ "${{ github.ref_name }}" =~ (a|b|rc)[0-9]+$ ]] && prerelease="--prerelease"
+                    gh release create "${{ github.ref_name }}" --verify-tag $prerelease --title "${{ github.ref_name }}" --notes-file release-notes.md

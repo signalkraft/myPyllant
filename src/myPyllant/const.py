@@ -86,3 +86,4 @@ DEFAULT_HOLIDAY_DURATION = 365  # in days
 DEFAULT_QUICK_VETO_DURATION = 3.0  # in hours
 DEFAULT_CONTROL_IDENTIFIER = "tli"
 CACHE_TTL = 60 * 60 * 12  # in seconds
+DATA_ACT_PORTAL_URL = "https://www.eu-data-act.vaillant-group.com"

@@ -7,10 +7,11 @@ import re
 from collections.abc import AsyncIterator
 from dataclasses import asdict
 from html import unescape
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import parse_qs, urlencode, urlparse
 from zoneinfo import ZoneInfo
 
+import aiohttp
 from aiohttp import ClientResponseError
 
 from myPyllant.const import (
@@ -72,6 +73,9 @@ from myPyllant.utils import (
     get_default_holiday_dates,
     solve_altcha_challenge,
 )
+
+if TYPE_CHECKING:
+    from myPyllant.data_act import DataActExport
 
 logger = logging.getLogger(__name__)
 
@@ -193,44 +197,50 @@ class MyPyllantAPI:
             raise LoginEndpointInvalid from e
 
         if not code:
-            result = re.search(
-                LOGIN_URL.format(realm=get_realm(self.brand, self.country))
-                + r"\?([^\"]*)",
-                login_html,
-            )
-            login_url = unescape(result.group()) if result else None
-            if not login_url:
-                raise AuthenticationFailed("Could not get login URL")
-
-            logger.debug("Got login url %s", login_url)
-            login_payload = {
-                "username": self.username,
-                "password": self.password,
-                "credentialId": "",
-            }
-            try:
-                async with self.aiohttp_session.get(ALTCHA_CHALLENGE_URL) as resp:
-                    if resp.status == 200:
-                        challenge = await resp.json()
-                        login_payload["altcha"] = solve_altcha_challenge(challenge)
-            except Exception:
-                logger.debug(
-                    "Could not fetch or solve ALTCHA challenge, continuing without it",
-                    exc_info=True,
-                )
-            # Obtaining the code
-            async with self.aiohttp_session.post(
-                login_url, data=login_payload, allow_redirects=False
-            ) as resp:
-                logger.debug("Got login response headers %s", resp.headers)
-                if "Location" not in resp.headers:
-                    raise AuthenticationFailed("Login failed")
-                logger.debug(
-                    f"Got location from authorize endpoint: {resp.headers['Location']}"
-                )
-                parsed_url = urlparse(resp.headers["Location"])
-                code = parse_qs(parsed_url.query)["code"]
+            location = await self.submit_login_form(self.aiohttp_session, login_html)
+            code = parse_qs(urlparse(location).query)["code"]
         return code, code_verifier
+
+    async def submit_login_form(
+        self, session: aiohttp.ClientSession, login_html: str
+    ) -> str:
+        """
+        Submits username, password and the ALTCHA solution to the Keycloak login form found in `login_html`
+
+        Returns the redirect location, which carries the authorization code
+        """
+        realm = get_realm(self.brand, self.country)
+        result = re.search(LOGIN_URL.format(realm=realm) + r"\?([^\"]*)", login_html)
+        login_url = unescape(result.group()) if result else None
+        if not login_url:
+            raise AuthenticationFailed("Could not get login URL")
+
+        logger.debug("Got login url %s", login_url)
+        login_payload = {
+            "username": self.username,
+            "password": self.password,
+            "credentialId": "",
+        }
+        try:
+            async with session.get(ALTCHA_CHALLENGE_URL) as resp:
+                if resp.status == 200:
+                    challenge = await resp.json()
+                    login_payload["altcha"] = solve_altcha_challenge(challenge)
+        except Exception:
+            logger.debug(
+                "Could not fetch or solve ALTCHA challenge, continuing without it",
+                exc_info=True,
+            )
+        async with session.post(
+            login_url, data=login_payload, allow_redirects=False
+        ) as resp:
+            logger.debug("Got login response headers %s", resp.headers)
+            if "Location" not in resp.headers:
+                raise AuthenticationFailed("Login failed")
+            logger.debug(
+                f"Got location from authorize endpoint: {resp.headers['Location']}"
+            )
+            return resp.headers["Location"]
 
     async def get_token(self, code, code_verifier):
         # Obtaining access token and refresh token
@@ -559,6 +569,16 @@ class MyPyllantAPI:
                 )
                 apis_hit += 1
         logger.debug(f"Queried {apis_hit} API endpoints for device data")
+
+    async def get_data_act_export(self) -> DataActExport:
+        """
+        Returns the raw device data of the previous day from Vaillant's EU Data Act portal
+
+        Logs into the portal with the same credentials, independent of the API session
+        """
+        from myPyllant.data_act import get_data_act_export
+
+        return await get_data_act_export(self)
 
     async def get_yearly_reports(
         self,
