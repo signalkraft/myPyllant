@@ -4,6 +4,16 @@ Newest release first. A new `## vX.Y.Z` section at the top is released automatic
 (see `.github/workflows/auto-release.yaml`): tagged, published to PyPI, and its text becomes the GitHub release notes.
 Format: one sentence, then `*` bullets of user-visible changes with issue refs and thanks.
 
+## v0.9.23
+
+Release with raw device data from Vaillant's EU Data Act portal and clearer login errors.
+
+* New `get_data_act_export()` and `python3 -m myPyllant.data_act` download the previous day's raw data from the [EU Data Act portal](https://www.eu-data-act.vaillant-group.com), including return temperature, modulation and other eBUS values the myVAILLANT API doesn't provide ([mypyllant-component#538](https://github.com/signalkraft/mypyllant-component/issues/538)), thanks @samuele87 for finding the data and testing, and @Misterzeh for testing
+* New `DataActExport.parse()` returns lifetime energy meter readings, hourly energy buckets, eBUS time series and daily summaries per device and system
+* Flow and return temperature and modulation of gas boilers are now part of the time series
+* `AuthenticationFailed` has a `reason` and the `detail` message the login page showed, i.e. "Invalid username or password." ([mypyllant-component#536](https://github.com/signalkraft/mypyllant-component/issues/536))
+* Experimental: the portal isn't an official API and may change
+
 ## v0.9.23b3
 
 Pre-release that says why a login was rejected.
