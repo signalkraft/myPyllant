@@ -331,6 +331,14 @@ def test_parse_fixture() -> None:
     assert data.system_summaries[0].system_id == system_id
     assert data.system_summaries[0].heating_efficiency is not None
     assert data.series
+    # Boilers only send these status values, not the heat pump's sensor values
+    series_names = {key.name for key in data.series}
+    assert {
+        "returnTemperature",
+        "flowTemperature",
+        "modulationValue1",
+        "modulationValue2",
+    } <= series_names
 
 
 def test_energy_buckets_with_previous_export() -> None:

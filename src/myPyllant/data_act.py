@@ -289,6 +289,11 @@ SERIES_DATA_POINTS: dict[str, str] = {
     "ReturnTemperatureSensor": "°C",
     "BuildPumpPWM": "%",
     "waterPressure": "bar",
+    # Status values of boilers (and the hydraulic module of heat pumps)
+    "flowTemperature": "°C",
+    "returnTemperature": "°C",
+    "modulationValue1": "%",
+    "modulationValue2": "%",
 }
 
 # System id, device serial number, energy type, operation mode
