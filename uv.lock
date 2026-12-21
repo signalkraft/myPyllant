@@ -402,11 +402,11 @@ wheels = [
 
 [[package]]
 name = "country-list"
-version = "1.1.0"
+version = "1.1.2"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/86/98/174a73c0843faa7f9b3fd141f8ff300a333ac28e30b490ee7ebbe45d27e7/country_list-1.1.0.tar.gz", hash = "sha256:2357db0e311f3f3f9923956e2fcbca88b1ec10beb2ff33579a0cc4548f95cfb4", size = 325028, upload-time = "2023-11-05T08:16:10.295Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/8b/6f/2b49546664601cc713b450efc2186c7cddb1b2c6fefdb0c6e3fec0f4d7e9/country_list-1.1.2.tar.gz", hash = "sha256:074ff18368b5a6291dd4870d120cd2a5594ada260b75e715b9c3edd18ed559b6", size = 304035, upload-time = "2026-11-18T10:46:50.054Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/27/91/98cfcce4f3fac57f6b9bfcc4ff927ad52f5794755584fbaacc34beea36d6/country_list-1.1.0-py3-none-any.whl", hash = "sha256:6d95034704ad622d0d7391dbe3d63d571ef739817646d43f845c7256fb562fc3", size = 1527381, upload-time = "2023-11-05T08:16:07.886Z" },
+    { url = "https://files.pythonhosted.org/packages/3d/ee/78c0d065e44cd6c21cc2183eb2ccf7ab0061ef0534ca044da0c0ac5316ac/country_list-1.1.2-py3-none-any.whl", hash = "sha256:caf767be45f6a252270f0eabb1d04517b58ff915bdabb1992b5a77a9b8328e04", size = 1527422, upload-time = "2026-11-18T10:46:48.444Z" },
 ]
 
 [[package]]
