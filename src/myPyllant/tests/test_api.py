@@ -1,8 +1,10 @@
 import logging
 import re
+from unittest import mock
 from datetime import datetime, timedelta, tzinfo, timezone
 
 import pytest
+from aiohttp import ClientResponseError
 from aioresponses import aioresponses
 from freezegun import freeze_time
 from zoneinfo import ZoneInfo
@@ -749,3 +751,36 @@ async def test_set_ambisense_room_time_program(
             )
 
     await mocked_api.aiohttp_session.close()
+
+
+async def test_home_with_refused_system(
+    mypyllant_aioresponses, mocked_api: MyPyllantAPI, caplog
+) -> None:
+    # A stale home whose system the API refuses with G006 shouldn't block the others
+    test_data = load_test_data(DATA_DIR / "vrc700")
+    homes = test_data["homes"]
+    refused = {**homes[0], "systemId": "refused-system"}
+    test_data["homes"] = [refused, *homes]
+    get_time_zone = mocked_api.get_time_zone
+
+    async def time_zone_or_refused(system):
+        if system == "refused-system":
+            raise ClientResponseError(
+                None,  # type: ignore[arg-type]
+                (),
+                status=403,
+                message='Forbidden, response was: {"title":"AuthorizationError","status":403,"errorCode":"G006"}',
+            )
+        return await get_time_zone(system)
+
+    with mypyllant_aioresponses(test_data) as _:
+        with (
+            mock.patch.object(
+                mocked_api, "get_time_zone", side_effect=time_zone_or_refused
+            ),
+            caplog.at_level(logging.WARNING),
+        ):
+            result = [h.system_id async for h in mocked_api.get_homes()]
+        await mocked_api.aiohttp_session.close()
+    assert result == [h["systemId"] for h in homes]
+    assert "access to its system was refused" in caplog.text

@@ -353,7 +353,17 @@ class MyPyllantAPI:
                         home_json,
                     )
                     continue
-                timezone = await self.get_time_zone(home_json["system_id"])
+                try:
+                    timezone = await self.get_time_zone(home_json["system_id"])
+                except ClientResponseError as e:
+                    # G006: the account may not access this system, e.g. a stale home in the app
+                    if e.status == 403 and "G006" in e.message:
+                        logger.warning(
+                            "Skipping home because access to its system was refused: %s",
+                            e.message,
+                        )
+                        continue
+                    raise
                 yield Home.from_api(timezone=timezone, **home_json)
 
     async def get_systems(
