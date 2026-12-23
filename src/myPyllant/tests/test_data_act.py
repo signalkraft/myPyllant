@@ -465,3 +465,33 @@ def test_anonymize_data_act_export() -> None:
     assert payload["deviceSerialNumber"] not in ("serial", "")
     assert payload["gatewaySerialNumber"] not in ("gateway", "")
     assert data["system_ids"] == ["system"]
+
+
+def test_anonymize_data_act_export_ecu_uuid() -> None:
+    data = {
+        "system_ids": ["system"],
+        "records": [
+            {
+                "topic": "gateway.datalogger.message.received",
+                "timestamp": "2026-12-13T00:00:00+00:00",
+                "message_value": [
+                    {
+                        "ecu_uuid": "ecu",
+                        "measurement_key": "key",
+                        "measurement_series": [],
+                    }
+                ],
+            },
+            {
+                "topic": "gateway.hvacData.message.received",
+                "timestamp": "2026-12-13T00:00:00+00:00",
+                "message_value": {"services": [{"ecuUuid": "ecu", "type": "type"}]},
+            },
+        ],
+    }
+    anonymized = anonymize_data_act_export(data, b"salt")
+    datalogger = anonymized["records"][0]["message_value"][0]
+    service = anonymized["records"][1]["message_value"]["services"][0]
+    assert datalogger["ecu_uuid"] == service["ecuUuid"] not in ("ecu", "")
+    assert datalogger["measurement_key"] == "key"
+    assert service["type"] == "type"

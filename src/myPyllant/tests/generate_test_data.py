@@ -53,6 +53,10 @@ ANONYMIZE_ATTRIBUTES = (
     "deviceSerialNumber",
     "gatewaySerialNumber",
     "partitionKey",
+    # ECU UUID of the appliance in the gateway.datalogger and gateway.hvacData topics,
+    # a permanent identifier like the SKI above
+    "ecu_uuid",
+    "ecuUuid",
 )
 DATA_ACT_FILE_NAME = "data_act_export.json.gz"
 
