@@ -19,6 +19,9 @@ LOGIN_ALERT_RE = re.compile(
     r"class=\"alert-(?:error|warning)\b[^\"]*\".*?<span[^>]*>\s*([^<\s][^<]*?)\s*</span>",
     re.DOTALL,
 )
+LOGIN_ERROR_PAGE_RE = re.compile(
+    r"<div[^>]*\bid=\"kc-error-message\"[^>]*>.*?<p[^>]*>(.*?)</p>", re.DOTALL
+)
 LOGIN_PAGE_TITLE_RE = re.compile(
     r"<h1[^>]*\bid=\"kc-page-title\"[^>]*>(.*?)</h1>", re.DOTALL
 )
@@ -35,6 +38,10 @@ def parse_login_error(html: str) -> tuple[AuthenticationFailedReason, str | None
     Returns the reason and the message shown on the page, in the realm's language
     (i.e. "Invalid username or password." or "Невірний логін або пароль")
     """
+    error_page = LOGIN_ERROR_PAGE_RE.search(html)
+    if error_page:
+        return AuthenticationFailedReason.ERROR_PAGE, _html_text(error_page.group(1))
+
     alert = LOGIN_ALERT_RE.search(html)
     alert_text = _html_text(alert.group(1)) if alert else None
     input_error = LOGIN_INPUT_ERROR_RE.search(html)

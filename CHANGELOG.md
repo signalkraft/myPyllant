@@ -4,6 +4,13 @@ Newest release first. A new `## vX.Y.Z` section at the top is released automatic
 (see `.github/workflows/auto-release.yaml`): tagged, published to PyPI, and its text becomes the GitHub release notes.
 Format: one sentence, then `*` bullets of user-visible changes with issue refs and thanks.
 
+## v0.9.24
+
+Bugfix release for error pages of the myVAILLANT login.
+
+* A login answered with an error page (HTTP 400) raises `AuthenticationFailed` with the new reason `error_page` and Vaillant's message, instead of `ClientResponseError` ([mypyllant-component#562](https://github.com/signalkraft/mypyllant-component/issues/562)), thanks @PaulC1965 and @mjtkeijsers for the details
+* `generate_test_data --data-act` anonymizes the appliance's ECU UUID
+
 ## v0.9.23
 
 Release with raw device data from Vaillant's EU Data Act portal and clearer login errors.

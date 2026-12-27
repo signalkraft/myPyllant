@@ -21,6 +21,9 @@ class AuthenticationFailedReason(str, Enum):
     ACTION_REQUIRED = "action_required"
     # Keycloak shows the login form with another error, i.e. a disabled account
     REJECTED = "rejected"
+    # Keycloak shows an error page (HTTP 400) instead of the login form. Happens for valid credentials during
+    # outages, even if the message says the password is wrong
+    ERROR_PAGE = "error_page"
 
 
 class AuthenticationFailed(ConnectionError):

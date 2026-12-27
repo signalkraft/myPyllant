@@ -48,6 +48,7 @@ from myPyllant.http_client import (
     LoginEndpointInvalid,
     RealmInvalid,
     get_http_client,
+    on_raise_for_status,
     CountingClientSession,
 )
 from myPyllant.models import (
@@ -237,11 +238,20 @@ class MyPyllantAPI:
                 exc_info=True,
             )
         async with session.post(
-            login_url, data=login_payload, allow_redirects=False
+            login_url,
+            data=login_payload,
+            allow_redirects=False,
+            raise_for_status=False,
         ) as resp:
             logger.debug("Got login response headers %s", resp.headers)
             if "Location" not in resp.headers:
                 reason, detail = parse_login_error(await resp.text())
+                if resp.status >= 500 or (
+                    resp.status >= 400
+                    and reason != AuthenticationFailedReason.ERROR_PAGE
+                ):
+                    # Not an answer to the submitted credentials, i.e. a gateway error or rate limit
+                    await on_raise_for_status(resp)
                 logger.debug(
                     "Login page returned %s instead of a redirect: %s, %s",
                     resp.status,

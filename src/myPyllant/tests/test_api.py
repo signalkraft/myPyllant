@@ -3,6 +3,7 @@ import re
 from datetime import datetime, timedelta, tzinfo, timezone
 
 import pytest
+from aiohttp import ClientResponseError
 from aioresponses import aioresponses
 from freezegun import freeze_time
 from zoneinfo import ZoneInfo
@@ -79,24 +80,59 @@ async def test_login_demirdokum(mypyllant_aioresponses) -> None:
             assert "Authorization" in mocked_api.get_authorized_headers()
 
 
-async def test_login_invalid_credentials() -> None:
-    with aioresponses() as mocked:
-        mocked.get(
-            re.compile(r".*vaillant-germany-b2c/protocol/openid-connect/auth\?"),
-            body=f"{LOGIN_URL.format(realm='vaillant-germany-b2c')}?test=test",
-        )
-        mocked.get(ALTCHA_CHALLENGE_URL, status=500)
+def mock_login_response(mocked: aioresponses, **kwargs) -> None:
+    mocked.get(
+        re.compile(r".*vaillant-germany-b2c/protocol/openid-connect/auth\?"),
+        body=f"{LOGIN_URL.format(realm='vaillant-germany-b2c')}?test=test",
+    )
+    mocked.get(ALTCHA_CHALLENGE_URL, status=500)
+    mocked.post(re.compile(r".*login-actions/authenticate\?"), **kwargs)
+
+
+@pytest.mark.parametrize(
+    "status,body,reason",
+    [
         # Keycloak shows the login form again instead of redirecting
-        mocked.post(
-            re.compile(r".*login-actions/authenticate\?"),
-            body='<form id="kc-form-login"><span id="input-error">Invalid username or password.</span>',
-        )
+        (
+            200,
+            '<form id="kc-form-login"><span id="input-error">Invalid username or password.</span>',
+            AuthenticationFailedReason.INVALID_CREDENTIALS,
+        ),
+        # Keycloak shows an error page, see https://github.com/signalkraft/mypyllant-component/issues/562
+        (
+            400,
+            '<h1 id="kc-page-title">We are sorry...</h1><div id="kc-error-message">'
+            '<p class="instruction">Invalid username or password.</p></div>',
+            AuthenticationFailedReason.ERROR_PAGE,
+        ),
+    ],
+)
+async def test_login_invalid_credentials(status, body, reason) -> None:
+    with aioresponses() as mocked:
+        mock_login_response(mocked, status=status, body=body)
         with pytest.raises(AuthenticationFailed) as exc_info:
             async with MyPyllantAPI("test@example.com", "test", "vaillant", "germany"):
                 pass
-    assert exc_info.value.reason == AuthenticationFailedReason.INVALID_CREDENTIALS
+    assert exc_info.value.reason == reason
     assert exc_info.value.detail == "Invalid username or password."
     assert str(exc_info.value) == "Login failed: Invalid username or password."
+
+
+@pytest.mark.parametrize(
+    "status,body",
+    [
+        (400, "Bad Request"),
+        (429, "Too Many Requests"),
+        (503, '<div id="kc-error-message"><p>Unexpected error</p></div>'),
+    ],
+)
+async def test_login_http_error(status, body) -> None:
+    with aioresponses() as mocked:
+        mock_login_response(mocked, status=status, body=body)
+        with pytest.raises(ClientResponseError) as exc_info:
+            async with MyPyllantAPI("test@example.com", "test", "vaillant", "germany"):
+                pass
+    assert exc_info.value.status == status
 
 
 async def test_login_invalid_country(mypyllant_aioresponses) -> None:

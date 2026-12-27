@@ -134,6 +134,14 @@ LOGIN_DISABLED_ALERT = """
       <span class="kc-feedback-text">Account is disabled, contact your administrator.</span>
   </div>
 """
+# See https://github.com/signalkraft/mypyllant-component/issues/562
+ERROR_PAGE = """
+<h1 id="kc-page-title">We are sorry...</h1>
+<div id="kc-error-message">
+  <p class="instruction">Invalid username or password.</p>
+</div>
+<div class="cookie-notice"><div>Cookie not found.</div></div>
+"""
 TERMS_PAGE = """
 <h1 id="kc-page-title">
         Terms &amp; Conditions
@@ -169,6 +177,11 @@ TERMS_PAGE = """
             TERMS_PAGE,
             AuthenticationFailedReason.ACTION_REQUIRED,
             "Terms & Conditions",
+        ),
+        (
+            ERROR_PAGE,
+            AuthenticationFailedReason.ERROR_PAGE,
+            "Invalid username or password.",
         ),
         (LOGIN_FORM, AuthenticationFailedReason.UNKNOWN, None),
     ],
