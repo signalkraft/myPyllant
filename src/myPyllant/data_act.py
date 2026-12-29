@@ -108,7 +108,7 @@ class DataActExport:
         """
         if self.end is None:
             return None
-        last_hour = self.end.astimezone(datetime.UTC).replace(
+        last_hour = self.end.astimezone(datetime.timezone.utc).replace(
             minute=0, second=0, microsecond=0
         )
         return last_hour - datetime.timedelta(hours=23)
