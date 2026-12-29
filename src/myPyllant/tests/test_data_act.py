@@ -12,6 +12,7 @@ from myPyllant.data_act import (
     EBUS_TOPIC,
     EMF_TOPIC,
     HEAT_GENERATED,
+    HEM_TOPIC,
     DataActExport,
     DataActNotAvailable,
     DataActRecord,
@@ -431,6 +432,53 @@ def test_device_summary_runtime_and_starts() -> None:
     }
     assert summary.faults is None
     assert summary.compressor_frequency_mean is None
+
+
+def test_daily_summaries_only_cover_last_day() -> None:
+    # The portal can return two days in one export (mypyllant-component#555)
+    earned = "EARNED_ENVIRONMENT_ENERGY"
+    records = [
+        # First day: two compressor starts, load limitation, efficiency 2.0
+        _status_record("2026-12-18T00:02:00+00:00", flameCompressor="off"),
+        _status_record("2026-12-18T00:07:00+00:00", flameCompressor="on"),
+        _status_record("2026-12-18T00:12:00+00:00", flameCompressor="off"),
+        _status_record("2026-12-18T00:17:00+00:00", flameCompressor="on"),
+        _status_record("2026-12-18T00:22:00+00:00", flameCompressor="off"),
+        DataActRecord(
+            topic=HEM_TOPIC,
+            timestamp=datetime.datetime.fromisoformat("2026-12-18T12:00:00+00:00"),
+            message_value={"lpc_active": True},
+        ),
+        _energy_record("2026-12-18T00:30:00+00:00", 0.0),
+        _energy_record("2026-12-18T00:30:00+00:00", 0.0, energy_type=earned),
+        _energy_record("2026-12-18T23:30:00+00:00", 1000.0),
+        _energy_record("2026-12-18T23:30:00+00:00", 1000.0, energy_type=earned),
+        # Second day: one start, efficiency 4.0
+        _status_record("2026-12-19T00:02:00+00:00", flameCompressor="off"),
+        _status_record("2026-12-19T00:07:00+00:00", flameCompressor="on"),
+        _status_record("2026-12-19T00:12:00+00:00", flameCompressor="off"),
+        DataActRecord(
+            topic=HEM_TOPIC,
+            timestamp=datetime.datetime.fromisoformat("2026-12-19T12:00:00+00:00"),
+            message_value={"lpc_active": False},
+        ),
+        # The baseline of the first hour is the last reading of the first day
+        _energy_record("2026-12-19T00:30:00+00:00", 2000.0),
+        _energy_record("2026-12-19T00:30:00+00:00", 4000.0, energy_type=earned),
+        _status_record("2026-12-19T23:55:00+00:00", flameCompressor="off"),
+    ]
+    export = DataActExport(system_ids=["system"], records=records)
+    assert export.day_start == datetime.datetime(2026, 12, 19, tzinfo=datetime.UTC)
+    data = export.parse()
+
+    assert data.device_summaries[0].compressor_starts == 1
+    assert data.device_summaries[0].compressor_runtime == datetime.timedelta(minutes=5)
+    assert data.system_summaries[0].heating_efficiency == 4.0
+    assert data.system_summaries[0].load_limitation_active is False
+    # Meters and buckets still cover the whole export
+    key = ("system", "serial", "CONSUMED_ELECTRICAL_ENERGY", "HEATING")
+    assert data.energy_total(key) == 2000.0
+    assert len(data.energy_buckets(key, datetime.UTC)) == 48
 
 
 def test_anonymize_data_act_export() -> None:

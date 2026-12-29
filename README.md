@@ -69,7 +69,7 @@ frequency, ...), which the myVAILLANT API doesn't provide. Only available for EU
 
 `DataActExport.parse()` turns an export into lifetime energy meter readings, hourly energy buckets (like
 `get_data_by_device()`), eBUS time series and daily summaries per device (compressor runtime and starts, air inlet
-temperature, faults, ...):
+temperature, faults, ...). An export can span two days, the summaries only cover its last 24 hours:
 
 ```python
 data = export.parse(previous=previous_export)  # the previous day's export is the baseline for the first hour

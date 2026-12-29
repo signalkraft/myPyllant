@@ -102,6 +102,18 @@ class DataActExport:
         return max((r.timestamp for r in self.records), default=None)
 
     @property
+    def day_start(self) -> datetime.datetime | None:
+        """
+        Start of the last 24 hours, an export can span two days but daily summaries only cover the last one
+        """
+        if self.end is None:
+            return None
+        last_hour = self.end.astimezone(datetime.UTC).replace(
+            minute=0, second=0, microsecond=0
+        )
+        return last_hour - datetime.timedelta(hours=23)
+
+    @property
     def topics(self) -> dict[str, int]:
         counts: dict[str, int] = {}
         for record in self.records:
@@ -193,7 +205,9 @@ class DataActExport:
                     )
         return sorted(readings.values(), key=lambda r: r.timestamp)
 
-    def load_limitation_active(self) -> bool | None:
+    def load_limitation_active(
+        self, since: datetime.datetime | None = None
+    ) -> bool | None:
         """
         Whether grid load control (§14a EnWG) limited the system at any time, None without status messages
         """
@@ -203,6 +217,7 @@ class DataActExport:
             if r.topic == HEM_TOPIC
             and isinstance(r.message_value, dict)
             and "lpc_active" in r.message_value
+            and (since is None or r.timestamp >= since)
         ]
         return any(states) if states else None
 
@@ -210,11 +225,15 @@ class DataActExport:
         """
         Extracts energy meters, time series and daily summaries, without keeping the raw records
 
-        `previous` is the export of the day before, its last meter readings are the baseline for the first hour
+        `previous` is the export of the day before, its last meter readings are the baseline for the first hour.
+        Meters and time series cover the whole export, daily summaries only its last 24 hours.
         """
+        day_start = self.day_start
         data_points = self.data_point_readings()
         by_device: dict[str, list[DataPointReading]] = {}
         for reading in data_points:
+            if day_start is not None and reading.timestamp < day_start:
+                continue
             by_device.setdefault(reading.device_id, []).append(reading)
 
         series: dict[SeriesKey, list[tuple[datetime.datetime, float]]] = {}
@@ -249,13 +268,13 @@ class DataActExport:
                 DeviceSummary.from_readings(readings) for readings in by_device.values()
             ],
         )
-        load_limitation_active = self.load_limitation_active()
+        load_limitation_active = self.load_limitation_active(day_start)
         data.system_summaries = [
             SystemSummary(
                 system_id=system_id,
-                heating_efficiency=data.efficiency(system_id, "HEATING"),
+                heating_efficiency=data.efficiency(system_id, "HEATING", day_start),
                 domestic_hot_water_efficiency=data.efficiency(
-                    system_id, "DOMESTIC_HOT_WATER"
+                    system_id, "DOMESTIC_HOT_WATER", day_start
                 ),
                 # Load control messages don't name the system
                 load_limitation_active=(
@@ -581,11 +600,18 @@ class DataActData:
             previous = reading
         return deltas
 
-    def energy_total(self, key: EnergyKey) -> float:
+    def energy_total(
+        self, key: EnergyKey, since: datetime.datetime | None = None
+    ) -> float:
         """
-        Energy in Wh during this export
+        Energy in Wh during this export, or its part after `since`
         """
-        return sum(d for k in self._sources(key) for _, d in self._deltas(k))
+        return sum(
+            delta
+            for source in self._sources(key)
+            for timestamp, delta in self._deltas(source)
+            if since is None or timestamp >= since
+        )
 
     def energy_buckets(
         self, key: EnergyKey, timezone: datetime.tzinfo
@@ -625,7 +651,12 @@ class DataActData:
             for start, value in sorted(values.items())
         ]
 
-    def efficiency(self, system_id: str, operation_mode: str) -> float | None:
+    def efficiency(
+        self,
+        system_id: str,
+        operation_mode: str,
+        since: datetime.datetime | None = None,
+    ) -> float | None:
         """
         Generated heat divided by consumed electrical energy of all devices in a system
         """
@@ -635,9 +666,11 @@ class DataActData:
             if k[0] == system_id and k[3] == operation_mode
         ]
         consumed = sum(
-            self.energy_total(k) for k in keys if k[2] == CONSUMED_ELECTRICAL_ENERGY
+            self.energy_total(k, since)
+            for k in keys
+            if k[2] == CONSUMED_ELECTRICAL_ENERGY
         )
-        heat = sum(self.energy_total(k) for k in keys if k[2] == HEAT_GENERATED)
+        heat = sum(self.energy_total(k, since) for k in keys if k[2] == HEAT_GENERATED)
         if not consumed:
             return None
         return round(heat / consumed, 1)
