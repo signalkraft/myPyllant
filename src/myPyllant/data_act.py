@@ -225,7 +225,8 @@ class DataActExport:
         """
         Extracts energy meters, time series and daily summaries, without keeping the raw records
 
-        `previous` is the export of the day before, its last meter readings are the baseline for the first hour.
+        `previous` is the export of the day before, its last meter readings before this export are the baseline for the
+        first hour. It can overlap with this export, if both span two days.
         Meters and time series cover the whole export, daily summaries only its last 24 hours.
         """
         day_start = self.day_start
@@ -253,16 +254,23 @@ class DataActExport:
             )
             series.setdefault(key, []).append((reading.timestamp, value))
 
+        energy_readings = self.energy_readings()
+        first_readings: dict[EnergyKey, EnergyReading] = {}
+        for energy_reading in energy_readings:
+            first_readings.setdefault(energy_reading.key, energy_reading)
+        previous_energy_readings = {
+            r.key: r
+            for r in (previous.energy_readings() if previous else [])
+            if r.key not in first_readings
+            or r.timestamp < first_readings[r.key].timestamp
+        }
+
         data = DataActData(
             system_ids=self.system_ids,
             start=self.start,
             end=self.end,
-            energy_readings=self.energy_readings(),
-            previous_energy_readings=(
-                DataActData(energy_readings=previous.energy_readings()).last_readings()
-                if previous
-                else {}
-            ),
+            energy_readings=energy_readings,
+            previous_energy_readings=previous_energy_readings,
             series=series,
             device_summaries=[
                 DeviceSummary.from_readings(readings) for readings in by_device.values()

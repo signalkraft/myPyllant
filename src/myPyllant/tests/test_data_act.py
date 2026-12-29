@@ -369,6 +369,23 @@ def test_energy_buckets_with_previous_export() -> None:
     assert export.parse(previous).energy_total(key) == 3000.0
 
 
+def test_energy_buckets_with_overlapping_previous_export() -> None:
+    # Exports of two days overlap by one, both must have the same energy for the day they share
+    records = [
+        _energy_record(f"2026-12-{day}T{hour:02}:30:00+00:00", value * 1000.0)
+        for value, (day, hour) in enumerate(
+            (day, hour) for day in (23, 24, 25) for hour in range(24)
+        )
+    ]
+    previous = DataActExport(system_ids=["system"], records=records[:48])
+    export = DataActExport(system_ids=["system"], records=records[24:])
+    key = ("system", "serial", "CONSUMED_ELECTRICAL_ENERGY", "HEATING")
+    previous_buckets = previous.parse().energy_buckets(key, datetime.UTC)
+    buckets = export.parse(previous).energy_buckets(key, datetime.UTC)
+    assert previous_buckets[24:] == buckets[:24]
+    assert [b.value for b in buckets] == [1000.0] * 48
+
+
 def test_no_heat_derived_for_other_energy_types() -> None:
     export = DataActExport(
         system_ids=["system"],
