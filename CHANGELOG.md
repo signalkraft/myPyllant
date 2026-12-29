@@ -4,6 +4,12 @@ Newest release first. A new `## vX.Y.Z` section at the top is released automatic
 (see `.github/workflows/auto-release.yaml`): tagged, published to PyPI, and its text becomes the GitHub release notes.
 Format: one sentence, then `*` bullets of user-visible changes with issue refs and thanks.
 
+## v0.9.25
+
+Bugfix release for EU Data Act exports that span two days.
+
+* Daily summaries of `DataActExport.parse()` (compressor starts and runtimes, frequency, temperatures, efficiency, faults, grid load limitation) only cover the last 24 hours of an export, they were doubled or averaged over two days ([mypyllant-component#555](https://github.com/signalkraft/mypyllant-component/issues/555)), thanks @pascalou7777 and @elbebass for reporting
+
 ## v0.9.24
 
 Bugfix release for error pages of the myVAILLANT login.
