@@ -1,0 +1,94 @@
+{
+  "electric_backup_heater": {
+    "article_number": "8000019937",
+    "bus_coupler_address": null,
+    "data": [
+      {
+        "operation_mode": "OPERATION",
+        "value_type": "CONSUMED_ELECTRICAL_ENERGY",
+        "calculated": false,
+        "from": "2026-07-17T07:19:37Z",
+        "to": "2026-12-31T11:36:11Z"
+      }
+    ],
+    "device_serial_number": "9769bde310e73df7a491b7d84525b84041e6f57c",
+    "device_type": "ELECTRIC_AUXILIARY_HEATER",
+    "device_uuid": "b8597cd1cdcf5a867ebe24020006e110302db7b3",
+    "ebus_id": "",
+    "emfValid": true,
+    "first_data": "2026-07-17T07:19:37Z",
+    "last_data": "2026-12-31T11:36:11Z",
+    "product_name": "COMPACT exclusive",
+    "spn": -1
+  },
+  "gateway": null,
+  "has_emf_capable_devices": true,
+  "primary_heat_generator": {
+    "article_number": "8000019937",
+    "bus_coupler_address": null,
+    "data": [
+      {
+        "operation_mode": "DOMESTIC_HOT_WATER",
+        "value_type": "EARNED_ENVIRONMENT_ENERGY",
+        "calculated": false,
+        "from": "2026-07-17T07:19:37Z",
+        "to": "2026-12-31T11:36:11Z"
+      },
+      {
+        "operation_mode": "HEATING",
+        "value_type": "EARNED_ENVIRONMENT_ENERGY",
+        "calculated": false,
+        "from": "2026-07-17T07:19:37Z",
+        "to": "2026-12-31T11:36:11Z"
+      },
+      {
+        "operation_mode": "OPERATION",
+        "value_type": "CONSUMED_ELECTRICAL_ENERGY",
+        "calculated": false,
+        "from": "2026-07-17T07:19:37Z",
+        "to": "2026-12-31T11:36:11Z"
+      },
+      {
+        "operation_mode": "DOMESTIC_HOT_WATER",
+        "value_type": "HEAT_GENERATED",
+        "calculated": false,
+        "from": "2026-07-17T07:19:37Z",
+        "to": "2026-12-31T11:36:11Z"
+      },
+      {
+        "operation_mode": "HEATING",
+        "value_type": "CONSUMED_ELECTRICAL_ENERGY",
+        "calculated": false,
+        "from": "2026-07-17T07:19:37Z",
+        "to": "2026-12-31T11:36:11Z"
+      },
+      {
+        "operation_mode": "HEATING",
+        "value_type": "HEAT_GENERATED",
+        "calculated": false,
+        "from": "2026-07-17T07:19:37Z",
+        "to": "2026-12-31T11:36:11Z"
+      },
+      {
+        "operation_mode": "DOMESTIC_HOT_WATER",
+        "value_type": "CONSUMED_ELECTRICAL_ENERGY",
+        "calculated": false,
+        "from": "2026-07-17T07:19:37Z",
+        "to": "2026-12-31T11:36:11Z"
+      }
+    ],
+    "device_serial_number": "9769bde310e73df7a491b7d84525b84041e6f57c",
+    "device_type": "HEATPUMP",
+    "device_uuid": "0a3bb0fa6b1a807074bfc233f9b6917b8799adc5",
+    "ebus_id": "",
+    "emfValid": true,
+    "first_data": "2026-07-17T07:19:37Z",
+    "last_data": "2026-12-31T11:36:11Z",
+    "product_name": "COMPACT exclusive",
+    "spn": -1
+  },
+  "secondary_heat_generators": [],
+  "solar_station": null,
+  "system_type": "HEATPUMP",
+  "ventilation": null
+}

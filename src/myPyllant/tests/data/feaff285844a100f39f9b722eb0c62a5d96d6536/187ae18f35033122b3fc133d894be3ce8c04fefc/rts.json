@@ -1,0 +1,16 @@
+{
+  "statistics": [
+    {
+      "deviceId": "b8597cd1cdcf5a867ebe24020006e110302db7b3",
+      "operationTime": 0,
+      "onOffCycles": 0,
+      "currentPowerConsumption": 4
+    },
+    {
+      "deviceId": "0a3bb0fa6b1a807074bfc233f9b6917b8799adc5",
+      "operationTime": 64676,
+      "onOffCycles": 583,
+      "currentPowerConsumption": 24
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+[
+  {
+    "homeName": "5f546882603847509dcd8b2f9b53b8154a23bac7",
+    "serialNumber": "9769bde310e73df7a491b7d84525b84041e6f57c",
+    "systemId": "187ae18f35033122b3fc133d894be3ce8c04fefc",
+    "productMetadata": {
+      "productType": "VR_NEEXT",
+      "productionYear": "26",
+      "productionWeek": "24",
+      "articleNumber": "8000019937"
+    },
+    "state": "CLAIMED",
+    "migrationState": null,
+    "migrationFinishedAt": null,
+    "onlineState": "ONLINE",
+    "firmware": {
+      "version": "21.2.2-rc.1.1",
+      "connectedToOldIoTPlatform": null,
+      "updateEnabled": true,
+      "updateRequired": false
+    },
+    "childDevices": [],
+    "cag": false,
+    "countryCode": "DE",
+    "firmwareVersion": "21.2.2-rc.1.1",
+    "nomenclature": "iQconnect",
+    "productInformation": "VR_NEEXT"
+  }
+]
